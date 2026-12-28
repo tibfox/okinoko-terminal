@@ -1,6 +1,6 @@
 import { useMemo } from 'preact/hooks'
-import FloatingLabelInput from './FloatingLabelInput.jsx'
-import NeonListDropdown from './NeonListDropdown.jsx'
+import TextField from '../ui/TextField.jsx'
+import Dropdown from '../ui/Dropdown.jsx'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
 
 /**
@@ -68,91 +68,33 @@ export default function AssetAmountInput({
     }
   }
 
-  const baseInputStyle = {
-    background: 'transparent',
-    border: '1px solid var(--color-primary-darkest)',
-    color: 'var(--color-primary-lighter)',
-    padding: '6px 8px',
-    fontFamily: 'var(--font-family-base)',
-    fontSize: 'var(--font-size-base)',
-  }
-
   return (
-    <div style={style}>
-      <div
-        style={{
-          display: 'flex',
-          gap: '8px',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <FloatingLabelInput
-          label={label}
-          type="text"
-          inputMode="decimal"
-          placeholder="0.000"
-          value={amount}
-          onChange={handleAmountChange}
-          onBlur={handleAmountBlur}
-          style={{
-            flex: '0 0 50%',
-            borderColor: exceedsBalance ? 'red' : 'var(--color-primary-darkest)',
-            boxShadow: exceedsBalance ? '0 0 8px red' : 'none',
-          }}
+    <div className="flex wrap items-center gap-2" style={style}>
+      <TextField
+        label={label}
+        inputMode="decimal"
+        placeholder="0.000"
+        value={amount}
+        invalid={exceedsBalance}
+        onChange={handleAmountChange}
+        onBlur={handleAmountBlur}
+        className="grow"
+      />
+      {!hideAssetDropdown && (
+        <Dropdown
+          compact
+          options={[
+            { value: 'HIVE', label: assetSymbols.HIVE },
+            { value: 'HBD', label: assetSymbols.HBD },
+            { value: 'hbd_savings', label: assetSymbols.stakedHBD },
+          ]}
+          value={asset}
+          onChange={(val) => onAssetChange?.(val)}
         />
-
-        {hideAssetDropdown ? (
-          <div
-            style={{
-              ...baseInputStyle,
-              flex: '0 0 auto',
-              height: '50px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0 12px',
-              color: 'var(--color-primary-lighter)',
-            }}
-          >
-            {assetDisplayLabel}
-          </div>
-        ) : (
-          <NeonListDropdown
-            options={[
-              { value: 'HIVE', label: assetSymbols.HIVE },
-              { value: 'HBD', label: assetSymbols.HBD },
-              { value: 'hbd_savings', label: assetSymbols.stakedHBD },
-            ]}
-            value={asset}
-            onChange={(val) => onAssetChange?.(val)}
-            style={{ flex: '0 0 auto', width: 'auto', minWidth: '120px' }}
-            buttonStyle={{
-              height: '50px',
-              padding: '0 32px 0 12px',
-              fontSize: 'var(--font-size-base)',
-              fontFamily: 'var(--font-family-base)',
-            }}
-            menuOffsetY="4px"
-          />
-        )}
-
-        <span
-          style={{
-            flex: '0 0 auto',
-            fontSize: 'var(--font-size-base)',
-            fontFamily: 'var(--font-family-base)',
-            color: exceedsBalance ? 'red' : 'var(--color-primary-lighter)',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'flex-end',
-            lineHeight: 1.2,
-          }}
-        >
-          <span>{currentBalance.toFixed(3)}</span>
-          <span>{assetDisplayLabel}</span>
-        </span>
-      </div>
+      )}
+      <span className={`mt-2 nowrap ${exceedsBalance ? 'err' : 'dim'}`}>
+        of {currentBalance.toFixed(3)} {assetDisplayLabel}
+      </span>
     </div>
   )
 }

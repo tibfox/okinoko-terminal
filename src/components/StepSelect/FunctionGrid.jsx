@@ -2,7 +2,17 @@ import { useMemo, useEffect, useContext, useState, useCallback } from 'preact/ho
 import { createContext } from 'preact'
 import { useQuery, gql, useSubscription } from '@urql/preact'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faDice, faCirclePlay, faUser, faStore, faChevronDown, faChevronUp, faHashtag, faCircleDot, faTableCells, faTableCellsLarge, faArrowUp, faDragon, faCubes } from '@fortawesome/free-solid-svg-icons'
+import {
+  faDice,
+  faTerminal,
+  faHashtag,
+  faCircleDot,
+  faTableCells,
+  faTableCellsLarge,
+  faArrowUp,
+  faDragon,
+  faCubes,
+} from '@fortawesome/free-solid-svg-icons'
 
 // Map icon names from contracts.json to actual FontAwesome icons
 const iconMap = {
@@ -16,6 +26,7 @@ const iconMap = {
   faCubes,
 }
 import { useAioha } from '@aioha/react-ui'
+import Group from '../ui/Group.jsx'
 import { deriveGameTypeId } from '../StepGame/gameTypes.js'
 import { playBeep } from '../../lib/beep.js'
 import { IAR_EVENTS_LIVE_SUBSCRIPTION, MAX_BLOCK_HEIGHT_QUERY } from '../../data/inarow_gql.js'
@@ -179,87 +190,24 @@ function FunctionGridInner({ selectedContract, fnName, setFnName }) {
       )
     })
 
-  const allUngrouped = grouped.every((g) => !g.label)
-
-  if (allUngrouped) {
-    return (
-      <div
-        style={{
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: '12px',
-          padding: '12px 0',
-          justifyContent: 'center',
-        }}
-      >
-        {renderTiles(grouped.flatMap((g) => g.items))}
-      </div>
-    )
+  if (grouped.every((group) => !group.label)) {
+    return <div className="tiles">{renderTiles(grouped.flatMap((group) => group.items))}</div>
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+    <div className="col gap-3">
       {grouped.map((group) => {
-        const groupKey = group.key || 'default'
-        const isCollapsed = groupCollapse[groupKey]
-
+        const key = group.key || 'default'
         return (
-          <div key={groupKey}>
-            {group.label && (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  marginBottom: isCollapsed ? '0' : '10px',
-                  marginRight: '20px',
-                  paddingBottom: '6px',
-                  borderBottom: '1px solid var(--color-primary-darkest)',
-                  cursor: 'pointer',
-                }}
-                onClick={() => toggleGroupCollapse(groupKey)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    toggleGroupCollapse(groupKey)
-                  }
-                }}
-              >
-                <span
-                  style={{
-                    fontWeight: 700,
-                    fontSize: 'var(--font-size-base)',
-                    color: 'var(--color-primary-lighter)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    flex: 1,
-                  }}
-                >
-                  {group.label} ({group.items.length})
-                </span>
-                <FontAwesomeIcon
-                  icon={isCollapsed ? faChevronDown : faChevronUp}
-                  
-                  style={{ fontSize:'0.9rem', opacity: 0.7 }}
-                />
-              </div>
-            )}
-            {!isCollapsed && (
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '12px',
-                  paddingRight: '12px',
-                  justifyContent: 'center',
-                }}
-              >
-                {renderTiles(group.items)}
-              </div>
-            )}
-          </div>
+          <Group
+            key={key}
+            title={group.label ?? 'Other'}
+            count={group.items.length}
+            collapsed={groupCollapse[key]}
+            onToggle={() => toggleGroupCollapse(key)}
+          >
+            <div className="tiles">{renderTiles(group.items)}</div>
+          </Group>
         )
       })}
     </div>
@@ -321,91 +269,27 @@ function FunctionTile({ fn, fnName, setFnName, gameTypeId, user, isGoraku }) {
     return gamesWithoutPendingMoves.length
   }, [data?.myTurn, txState?.queue])
 
-  const handleClick = () => {
-    if (isGame) {
-      playBeep(500, 25, 'square')
-    }
-    setFnName(fn.name)
-  }
+  const showsCounts = isGame && !isGoraku
 
   return (
     <button
-      onClick={handleClick}
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: '8px',
-        padding: '16px 12px',
-        backgroundColor: isSelected
-          ? 'var(--color-primary-darker)'
-          : 'rgba(0, 0, 0, 0.7)',
-        color: isSelected ? 'black' : 'var(--color-primary-lighter)',
-        border: isSelected
-          ? '2px solid var(--color-primary)'
-          : '1px solid var(--color-primary-darkest)',
-        cursor: 'pointer',
-        textTransform: 'uppercase',
-        fontSize: 'var(--font-size-base)',
-        letterSpacing: '0.05em',
-        fontWeight: isSelected ? 700 : 400,
-        transition: 'all 0.15s ease',
-        minWidth: '120px',
-        minHeight: '120px',
-      }}
-      onMouseEnter={(e) => {
-        if (!isSelected) {
-          e.currentTarget.style.backgroundColor = 'rgba(0, 0, 0, 0.8)'
-          e.currentTarget.style.borderColor = 'var(--color-primary)'
-        }
-      }}
-      onMouseLeave={(e) => {
-        if (!isSelected) {
-          e.currentTarget.style.backgroundColor = 'rgba(0, 0, 0, 0.7)'
-          e.currentTarget.style.borderColor = 'var(--color-primary-darkest)'
-        }
+      type="button"
+      className="tile"
+      aria-pressed={isSelected}
+      onClick={() => {
+        playBeep(500, 25, 'square')
+        setFnName(fn.name)
       }}
     >
-      <FontAwesomeIcon
-        icon={isGame ? (fn.icon && iconMap[fn.icon] ? iconMap[fn.icon] : faDice) : faCirclePlay}
-        style={{
-          fontSize:'0.9rem',
-          color: isSelected ? 'black' : 'var(--color-primary)',
-        }}
-      />
-      <span style={{ textAlign: 'center', lineHeight: 1.2 }}>
-        {fn.friendlyName}
+      <span className="tile__glyph" aria-hidden="true">
+        <FontAwesomeIcon icon={isGame ? (iconMap[fn.icon] ?? faDice) : faTerminal} />
       </span>
-      {isGame && !isGoraku && myTurnCount > 0 && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '4px',
-          fontSize: 'var(--font-size-base)',
-          color: isSelected ? 'inherit' : 'var(--color-primary)',
-          fontWeight: '600',
-        }}>
-          your turn: {myTurnCount}
-        </div>
-      )}
-      {isGame && !isGoraku && (
-        <div style={{
-          display: 'flex',
-          gap: '10px',
-          fontSize: 'var(--font-size-base)',
-          opacity: 0.85,
-          textTransform: 'lowercase',
-        }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <FontAwesomeIcon icon={faUser} style={{ fontSize:'0.9rem', }} />
-            {activeCount}
-          </span>
-          <span style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <FontAwesomeIcon icon={faStore} style={{ fontSize:'0.9rem',}} />
-            {lobbyCount}
-          </span>
-        </div>
+      <span className="tile__name">{fn.friendlyName}</span>
+      {showsCounts && (
+        <span className="tile__note">
+          {myTurnCount > 0 && <span className="tile__alert">Your turn: {myTurnCount}<br /></span>}
+          {activeCount} active, {lobbyCount} open
+        </span>
       )}
     </button>
   )

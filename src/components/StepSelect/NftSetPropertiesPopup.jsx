@@ -1,7 +1,8 @@
 import { useState, useMemo, useEffect } from 'preact/hooks'
-import { KeyTypes } from '@aioha/aioha'
-import FormField from '../common/FormField.jsx'
-import useTrackedContract from '../../lib/useTrackedContract.js'
+import TextField from '../ui/TextField.jsx'
+import FormField from '../ui/FormField.jsx'
+import useContractAction from '../../lib/useContractAction.js'
+import Button from '../ui/Button.jsx'
 
 const fetchProperties = async (graphqlEndpoint, contractId, tokenId) => {
   const query = `query GetProps($contractId: String!, $keys: [String!]!) {
@@ -21,11 +22,9 @@ const fetchProperties = async (graphqlEndpoint, contractId, tokenId) => {
 }
 
 export default function NftSetPropertiesPopup({ onClose, onSuccess, aioha, contractId, tokenId, templateId, hasOwnProperties, collectionInfo, graphqlEndpoint }) {
-  const { callContract } = useTrackedContract(aioha)
+  const { run, busy, error } = useContractAction(aioha)
   const [properties, setProperties] = useState('')
   const [jsonError, setJsonError] = useState(null)
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [error, setError] = useState(null)
   const [loadingProps, setLoadingProps] = useState(false)
   const isInherited = !hasOwnProperties && !!templateId
 
@@ -74,68 +73,43 @@ export default function NftSetPropertiesPopup({ onClose, onSuccess, aioha, contr
   const isValid = parsedProperties !== null && parsedProperties !== undefined
 
   const handleSubmit = async () => {
-    if (!isValid || isProcessing) return
-    setIsProcessing(true)
-    setError(null)
-
-    try {
-      const payload = {
-        id: tokenId,
-        properties: typeof parsedProperties === 'object' ? JSON.stringify(parsedProperties) : parsedProperties,
-      }
-
-      const res = await callContract(contractId, 'setProperties', payload, 10000, [], KeyTypes.Active)
-      if (res?.success) {
+    if (!isValid || busy) return
+    const payload = {
+      id: tokenId,
+      properties: typeof parsedProperties === 'object' ? JSON.stringify(parsedProperties) : parsedProperties,
+    }
+    await run(contractId, 'setProperties', payload, {
+      onSuccess: () => {
         onSuccess?.()
         onClose()
-      } else {
-        setError(res?.error || 'Transaction failed')
-      }
-    } catch (err) {
-      setError(err.message || 'Unknown error')
-    } finally {
-      setIsProcessing(false)
-    }
+      },
+    })
   }
 
-  const canSubmit = isValid && !isProcessing && !loadingProps
+  const canSubmit = isValid && !busy && !loadingProps
 
   return (
-    <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '60vh', overflowY: 'auto' }}>
+    <div className="form">
       {isInherited && (
-        <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', padding: '0.25rem 0.5rem', border: '1px solid var(--color-primary-darkest)', marginBottom: '0.25rem' }}>
-          These properties are inherited from template <span style={{ color: 'var(--color-primary)' }}>#{templateId}</span>. Saving will give this token its own properties permanently.
+        <div className="dim line mb-1" style={{ padding: '0.25rem 0.5rem' }}>
+          These properties are inherited from template <span className="accent">#{templateId}</span>. Saving will give this token its own properties permanently.
         </div>
       )}
 
       <FormField label="Properties (JSON)" mandatory hintText="Custom metadata to attach to this token. Must be valid JSON.">
         {({ labelText }) => (
-          <div style={{ position: 'relative' }}>
-            <div className="floating-label-input" style={{ borderColor: jsonError ? '#ff4444' : undefined }}>
-              <label className="floating-label-input__label">{labelText}</label>
-              <textarea
+          <div className="relative">
+            <TextField
+                multiline
+                label={labelText}
+                invalid={Boolean(jsonError)}
+                spellcheck={false}
                 value={loadingProps ? 'Loading...' : properties}
                 onChange={(e) => setProperties(e.target.value)}
-                disabled={loadingProps}
-                spellcheck={false}
                 rows={Math.max(3, (properties || '').split('\n').length)}
-                className="floating-label-input__field"
-                style={{
-                  width: '100%',
-                  background: '#000',
-                  color: 'var(--color-primary)',
-                  fontFamily: 'monospace',
-                  fontSize: 'var(--font-size-label)',
-                  border: 'none',
-                resize: 'vertical',
-                borderRadius: '0',
-                outline: 'none',
-                boxSizing: 'border-box',
-                }}
               />
-            </div>
             {jsonError && (
-              <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>
+              <div className="notice notice--err">
                 Invalid JSON: {jsonError}
               </div>
             )}
@@ -143,29 +117,11 @@ export default function NftSetPropertiesPopup({ onClose, onSuccess, aioha, contr
         )}
       </FormField>
 
-      {error && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', padding: '0.25rem 0' }}>{error}</div>}
+      {error && <div className="notice notice--err">{error}</div>}
 
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={!canSubmit}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          background: canSubmit ? 'var(--color-primary-darkest)' : 'transparent',
-          color: canSubmit ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-          padding: '0.75rem 1rem',
-          cursor: canSubmit ? 'pointer' : 'not-allowed',
-          fontSize: 'var(--font-size-base)',
-          letterSpacing: '0.2em',
-          textTransform: 'uppercase',
-          fontFamily: 'var(--font-family-base)',
-          transition: 'all 0.2s ease',
-          opacity: canSubmit ? 1 : 0.4,
-          marginTop: '0.5rem',
-        }}
-      >
-        {isProcessing ? 'Setting...' : 'Set Properties'}
-      </button>
+      <Button variant="primary" block onClick={handleSubmit} disabled={!canSubmit}>
+        {busy ? 'Setting...' : 'Set Properties'}
+      </Button>
     </div>
   )
 }

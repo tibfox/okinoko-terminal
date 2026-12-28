@@ -3,19 +3,14 @@
 // signed with the POSTING key. The token goes in the URL path, not the body.
 
 
-async function signMessageWithPosting(messageJson, username) {
-  // Try provider (aioha) first, then fall back to Hive Keychain
-  const pi = typeof aioha?.getPI === 'function' ? aioha.getPI() : null
+import { KeyTypes } from '@aioha/aioha'
 
-  // 1) Provider has signMessage?
-  if (pi && typeof pi.signMessage === 'function') {
-    const res = await pi.signMessage(messageJson, 'posting')
-    // Normalize possible shapes: {success:boolean,result:string} or just string
-    if (res && typeof res === 'object') {
-      if (res.success && res.result) return res.result
-      throw new Error(res.error || 'Provider signMessage failed')
-    }
-    if (typeof res === 'string') return res
+async function signMessageWithPosting(messageJson, username, aioha) {
+  // 1) The wallet the user is logged in with
+  if (aioha?.isLoggedIn?.()) {
+    const res = await aioha.signMessage(messageJson, KeyTypes.Posting)
+    if (res?.success) return res.result
+    throw new Error(res?.error || 'Signing failed')
   }
 
   // 2) Hive Keychain
@@ -36,7 +31,7 @@ async function signMessageWithPosting(messageJson, username) {
   throw new Error('No signing provider available (aioha/hive_keychain not found).')
 }
 
-export async function uploadImageToHive(file, username) {
+export async function uploadImageToHive(file, username, aioha) {
   if (!username) throw new Error('Username missing')
   if (!(file instanceof File)) throw new Error('Invalid file object')
 
@@ -51,11 +46,11 @@ export async function uploadImageToHive(file, username) {
   }
 
   // Sign the message with POSTING key
-  const signature = await signMessageWithPosting(JSON.stringify(messageObj), username)
+  const signature = await signMessageWithPosting(JSON.stringify(messageObj), username, aioha)
   messageObj.signatures = [signature]
 
   // Base64-encode message object to token (Unicode safe)
-  const token = btoa(unescape(encodeURIComponent(JSON.stringify(messageObj))))
+  const token = btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(messageObj))))
 
   // POST to `${server}/${token}` with multipart body containing ONLY the file
   const url = `${uploadUrlServer}/${token}`

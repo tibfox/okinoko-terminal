@@ -1,16 +1,23 @@
-import DescriptionBox from '../common/DescriptionBox.jsx'
+import DescriptionBox from '../ui/DescriptionBox.jsx'
 import FunctionGrid from './FunctionGrid.jsx'
 import DaoUserLists from './DaoUserLists.jsx'
 import LotteryUserLists from './LotteryUserLists.jsx'
 import GorakuTokenPanel from './GorakuTokenPanel.jsx'
 import TokenPanel from './TokenPanel.jsx'
 import NftPanel from './NftPanel.jsx'
-import InfoIcon from '../common/InfoIcon.jsx'
+import InfoIcon from '../ui/InfoIcon.jsx'
+import { getNetworkConfigFromCookie } from '../terminal/providers/NetworkTypeProvider.jsx'
 
 const LOTTERY_VSC_ID = 'vsc1BiM4NC1yeGPCjmq8FC3utX8dByizjcCBk7'
 const GORAKU_VSC_ID = 'vsc1PLACEHOLDER_GAMES2'
 const TOKEN_VSC_ID = 'vsc1PLACEHOLDER_TOKENS'
 const NFT_VSC_ID = 'vsc1PLACEHOLDER_NFTS'
+
+const EXPLORER_URL = getNetworkConfigFromCookie().explorerUrl
+
+const Explorer = ({ path, children }) => (
+  <a href={`${EXPLORER_URL}/${path}`} target="_blank" rel="noopener noreferrer">{children}</a>
+)
 
 export default function ContractDetails({
   isMobile,
@@ -30,10 +37,9 @@ export default function ContractDetails({
   clearDeepLink,
 }) {
   if (!selectedContract) {
-    return <p>Select a contract to view details.</p>
+    return <p className="dim">Select a contract to view details.</p>
   }
 
-  const isGameContract = selectedContract?.functions?.[0]?.parse === 'game'
   const isLotteryContract = selectedContract?.vscId === LOTTERY_VSC_ID
   const isGorakuContract = selectedContract?.vscId === GORAKU_VSC_ID
   const isTokenContract = selectedContract?.vscId === TOKEN_VSC_ID
@@ -41,46 +47,22 @@ export default function ContractDetails({
 
   // Build contract details tooltip as a table
   const contractDetailsTooltip = (
-    <table style={{ borderSpacing: '8px 4px', borderCollapse: 'separate' }}>
+    <table className="kv">
       <tbody>
-        <tr>
-          <td style={{ color: 'var(--color-primary-darker)' }}>Owner</td>
-          <td>
-            <a
-              href={`https://vsc.techcoderx.com/address/hive:${selectedContract.owner}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'var(--color-primary-lighter)' }}
-            >
-              {selectedContract.owner}
-            </a>
-          </td>
-        </tr>
-        <tr>
-          <td style={{ color: 'var(--color-primary-darker)' }}>Deployed</td>
-          <td>{selectedContract.deployedOn}</td>
-        </tr>
-        <tr>
-          <td style={{ color: 'var(--color-primary-darker)' }}>Verified</td>
-          <td>{selectedContract.verifiedOn}</td>
-        </tr>
-        <tr>
-          <td style={{ color: 'var(--color-primary-darker)' }}>VSC ID</td>
-          <td>
-            <a
-              href={`https://vsc.techcoderx.com/contract/${selectedContract.vscId}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              style={{ color: 'var(--color-primary-lighter)' }}
-            >
-              {selectedContract.vscId}
-            </a>
-          </td>
-        </tr>
+        {[
+          ['Owner', <Explorer path={`address/hive:${selectedContract.owner}`}>{selectedContract.owner}</Explorer>],
+          ['Deployed', selectedContract.deployedOn],
+          ['Verified', selectedContract.verifiedOn],
+          ['Contract', <Explorer path={`contract/${selectedContract.vscId}`}>{selectedContract.vscId}</Explorer>],
+        ].map(([label, value]) => (
+          <tr key={label}>
+            <th scope="row">{label}</th>
+            <td>{value}</td>
+          </tr>
+        ))}
         {selectedContract.description && (
           <tr>
-            <td style={{ color: 'var(--color-primary-darker)', verticalAlign: 'top' }}>Description</td>
-            <td style={{ maxWidth: '300px', whiteSpace: 'normal' }}>{selectedContract.description}</td>
+            <td colSpan={2} className="left">{selectedContract.description}</td>
           </tr>
         )}
       </tbody>
@@ -88,29 +70,11 @@ export default function ContractDetails({
   )
 
   return (
-    <div
-      className="neon-scroll"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        overflowY: 'auto',
-        gap: '12px',
-        height: '100%',
-      }}
-    >
-      {!isMobile && (
-        <h3
-          className="cyber-tile"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-          }}
-        >
-          <span style={{ flex: 1 }}>{selectedContract.name || 'Contract'}</span>
-          <InfoIcon tooltip={contractDetailsTooltip} />
-        </h3>
-      )}
+    <div className="col scroll gap-3 h-full">
+      <h2 className="heading">
+        <span className="grow">{selectedContract.name || 'Contract'}</span>
+        <InfoIcon tooltip={contractDetailsTooltip} />
+      </h2>
 
       {/* --- Functions/Games Section --- */}
       {!isDaoContract && !isLotteryContract && !isTokenContract && !isNftContract && (

@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from 'preact/hooks'
+import { useMemo, useState } from 'preact/hooks'
 import { useAioha } from '@aioha/react-ui'
 import { useQuery } from '@urql/preact'
 import {
@@ -7,8 +7,11 @@ import {
   COMPLETED_GAMES_HISTORY_QUERY,
 } from '../../../data/inarow_gql.js'
 import { GAME_TYPE_OPTIONS } from '../gameTypes.js'
-import { Tabs } from '../../common/Tabs.jsx'
-import { playBeep } from '../../../lib/beep.js'
+import DataTable from '../../ui/DataTable.jsx'
+import Loading from '../../ui/Loading.jsx'
+import Notice from '../../ui/Notice.jsx'
+import SortButton from '../../ui/SortButton.jsx'
+import { Tabs } from '../../ui/Tabs.jsx'
 import { getCookie, setCookie } from '../../../lib/cookies.js'
 
 const DEFAULT_LEADERBOARD_GAME_TYPE = GAME_TYPE_OPTIONS[0]?.id ?? 1
@@ -22,6 +25,24 @@ const LEADERBOARD_FIELD_MAP = {
   losses: 'losses',
   active: 'active_games',
 }
+
+const LEADERBOARD_COLUMNS = [
+  { key: 'player', label: 'Player' },
+  { key: 'ratio', label: 'Ratio', align: 'right' },
+  { key: 'wins', label: 'Wins', align: 'right' },
+  { key: 'games', label: 'Joined', align: 'right' },
+  { key: 'active', label: 'Active', align: 'right' },
+  { key: 'draws', label: 'Draws', align: 'right' },
+  { key: 'losses', label: 'Losses', align: 'right' },
+]
+
+const HISTORY_COLUMNS = [
+  { key: 'name', label: 'Game' },
+  { key: 'opponent', label: 'Opponent' },
+  { key: 'outcome', label: 'Outcome' },
+  { key: 'bet', label: 'Bet', align: 'right' },
+  { key: 'completed', label: 'Completed' },
+]
 
 export default function EmptyGamePanel({ defaultGameTypeId, description }) {
   const [activeTab, setActiveTab] = useState('leaderboard')
@@ -104,6 +125,7 @@ export default function EmptyGamePanel({ defaultGameTypeId, description }) {
   }
 
   const normalizeId = (value) => (value || '').replace(/^hive:/i, '')
+  const me = normalizeId(normalizedUser)
   const formatId = (value) => {
     const cleaned = normalizeId(value)
     return cleaned.length > 0 ? cleaned : '—'
@@ -117,7 +139,7 @@ export default function EmptyGamePanel({ defaultGameTypeId, description }) {
 
     // If someone won
     if (winner) {
-      return winner === normalizedUser ? 'Win' : 'Loss'
+      return winner === me ? 'Win' : 'Loss'
     }
 
     // If someone resigned
@@ -126,12 +148,12 @@ export default function EmptyGamePanel({ defaultGameTypeId, description }) {
       if (!joiner) {
         return 'Cancelled'
       }
-      return resigner === normalizedUser ? 'Loss (resigned)' : 'Win (opponent resigned)'
+      return resigner === me ? 'Loss (resigned)' : 'Win (opponent resigned)'
     }
 
     // If someone timed out
     if (timedout) {
-      return timedout === normalizedUser ? 'Loss (timeout)' : 'Win (timeout)'
+      return timedout === me ? 'Loss (timeout)' : 'Win (timeout)'
     }
 
     // Otherwise it's a draw
@@ -142,8 +164,8 @@ export default function EmptyGamePanel({ defaultGameTypeId, description }) {
     const creator = normalizeId(row.creator)
     const joiner = normalizeId(row.joined_by)
     if (!normalizedUser) return formatId(joiner) || formatId(creator)
-    if (creator === normalizedUser) return formatId(joiner)
-    if (joiner === normalizedUser) return formatId(creator)
+    if (creator === me) return formatId(joiner)
+    if (joiner === me) return formatId(creator)
     return formatId(creator)
   }
 
@@ -205,11 +227,6 @@ export default function EmptyGamePanel({ defaultGameTypeId, description }) {
     return sorted
   }, [rawHistoryRows, historySortKey, historySortDirection])
 
-  const handleScopeChange = (key) => {
-    playBeep(800, 25, 'square')
-    setLeaderboardScope(key)
-  }
-
   const handleSortChange = (nextKey) => {
     if (!LEADERBOARD_FIELD_MAP[nextKey]) return
     if (sortKey === nextKey) {
@@ -237,28 +254,6 @@ export default function EmptyGamePanel({ defaultGameTypeId, description }) {
     }
   }
 
-  const columnHeaders = [
-    { key: 'player', label: 'Player', sortable: true, sortKey: 'player' },
-    { key: 'win_ratio', label: 'Win Ratio', sortable: true, sortKey: 'ratio' },
-    { key: 'wins', label: 'Wins', sortable: true, sortKey: 'wins' },
-    { key: 'games_played', label: 'Joined', sortable: true, sortKey: 'games' },
-    { key: 'active_games', label: 'Active', sortable: true, sortKey: 'active' },
-    { key: 'draws', label: 'Draws', sortable: true, sortKey: 'draws' },
-    { key: 'losses', label: 'Losses', sortable: true, sortKey: 'losses' },
-  ]
-
-  const tabButtonStyle = (active) => ({
-    flex: 1,
-    padding: '10px 12px',
-    background: active ? 'var(--color-primary-darkest)' : 'transparent',
-    color: active ? 'var(--color-primary-lightest)' : 'var(--color-primary-lighter)',
-    border: '1px solid var(--color-primary-darkest)',
-    cursor: 'pointer',
-    textTransform: 'uppercase',
-    fontSize: 'var(--font-size-base)',
-    letterSpacing: '0.05em',
-  })
-
   const descriptionParagraphs =
     description && description.trim().length > 0
       ? description
@@ -270,239 +265,96 @@ export default function EmptyGamePanel({ defaultGameTypeId, description }) {
         ]
 
   const infoTab = (
-    <div>
-      {descriptionParagraphs.map((text, idx) => (
-        <p key={idx} style={{ lineHeight: 1.5 }}>
-          {text}
-        </p>
-      ))}
-      <div style={{ marginTop: '24px' }}>
-        <h4>First Move Payment (FMP)</h4>
-        <p style={{ lineHeight: 1.5 }}>
-          When available, FMP lets you pay a small premium to guarantee the opening move. Leave it off
-          to join games normally.
-        </p>
-      </div>
-    </div>
+    <>
+      {descriptionParagraphs.map((text, index) => <p key={index}>{text}</p>)}
+      <h4 className="mt-3">First Move Payment (FMP)</h4>
+      <p>
+        When available, FMP lets you pay a small premium to guarantee the opening move. Leave it off to join
+        games normally.
+      </p>
+    </>
   )
+
+  const sortable = (columns, activeKey, direction, onSort) =>
+    columns.map(({ key, label, align = 'left' }) => ({
+      label: <SortButton label={label} direction={activeKey === key ? direction : null} onClick={() => onSort(key)} />,
+      style: { textAlign: align },
+    }))
+
+  const right = (content) => ({ content, style: { textAlign: 'right' } })
 
   const leaderboardTab = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      {!hasSelectedType && (
-        <div style={{ padding: '20px', textAlign: 'center', color: 'var(--color-primary-lighter)' }}>
-          Choose a game type to see leaderboard stats.
-        </div>
-      )}
-
-      {hasSelectedType && (
-        <div class="game-selection-table">
-          <div class="game-table-wrapper">
-            <table style={{ width: '100%', tableLayout: 'auto', minWidth: '640px' }}>
-              <thead>
-                <tr>
-                  {columnHeaders.map((col) => {
-                    const isActiveSort = col.sortable && sortKey === col.sortKey
-                    const arrow = isActiveSort ? (sortDirection === 'desc' ? '▼' : '▲') : ''
-                    return (
-                      <th
-                        key={col.key}
-                        style={{
-                          textAlign: col.key === 'player' ? 'left' : 'right',
-                          padding: '4px 6px',
-                          cursor: col.sortable ? 'pointer' : 'default',
-                          color: isActiveSort ? 'var(--color-primary-lightest)' : 'var(--color-primary-lighter)',
-                          whiteSpace: 'nowrap',
-                        }}
-                        onClick={() => col.sortable && handleSortChange(col.sortKey)}
-                      >
-                        {col.label} {arrow}
-                      </th>
-                    )
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {fetching && (
-                  <tr>
-                    <td colSpan={columnHeaders.length} style={{ padding: '18px', textAlign: 'center' }}>
-                      Loading leaderboard…
-                    </td>
-                  </tr>
-                )}
-                {error && !fetching && (
-                  <tr>
-                    <td
-                      colSpan={columnHeaders.length}
-                      style={{ padding: '18px', textAlign: 'center', color: 'var(--color-error, #ff5c8d)' }}
-                    >
-                      Failed to load leaderboard. Please try again.
-                    </td>
-                  </tr>
-                )}
-                {!fetching && !error && rows.length === 0 && (
-                  <tr>
-                    <td colSpan={columnHeaders.length} style={{ padding: '18px', textAlign: 'center' }}>
-                      No stats recorded yet for this game type.
-                    </td>
-                  </tr>
-                )}
-                {!fetching &&
-                  !error &&
-                  rows.map((row) => (
-                    <tr key={`${row.player}-${row.type}`}>
-                      <td style={{ padding: '4px 6px', textAlign: 'left' }}>{row.player?.replace('hive:', '') ?? '—'}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right' }}>{formatRatio(row.win_ratio)}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right' }}>{Number(row.wins ?? 0)}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right' }}>{Number(row.games_played ?? 0)}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right' }}>{Number(row.active_games ?? 0)}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right' }}>{Number(row.draws ?? 0)}</td>
-                      <td style={{ padding: '4px 6px', textAlign: 'right' }}>{Number(row.losses ?? 0)}</td>
-                    </tr>
-                  ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
+    <StatsTable
+      loading={fetching}
+      error={error && 'Failed to load leaderboard. Please try again.'}
+      empty="No stats recorded yet for this game type."
+      headers={sortable(LEADERBOARD_COLUMNS, sortKey, sortDirection, handleSortChange)}
+      rows={rows.map((row) => ({
+        key: `${row.player}-${row.type}`,
+        cells: [
+          <span className="bright">{formatId(row.player)}</span>,
+          right(formatRatio(row.win_ratio)),
+          ...[row.wins, row.games_played, row.active_games, row.draws, row.losses].map((count) => right(Number(count ?? 0))),
+        ],
+      }))}
+    />
   )
 
-  const historyTab = (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-      {!user && (
-        <div style={{ padding: '20px', textAlign: 'center', color: 'var(--color-primary-lighter)' }}>
-          Sign in to view your recent games.
-        </div>
-      )}
-      {user && !hasSelectedType && (
-        <div style={{ padding: '20px', textAlign: 'center', color: 'var(--color-primary-lighter)' }}>
-          Choose a game type to see your completed games.
-        </div>
-      )}
-      {user && hasSelectedType && (
-        <div class="game-selection-table">
-          <div class="game-table-wrapper">
-            <table style={{ width: '100%', tableLayout: 'auto', minWidth: '640px' }}>
-              <thead>
-                <tr>
-                  {[
-                    { key: 'name', label: 'Game', align: 'left' },
-                    { key: 'opponent', label: 'Opponent', align: 'left' },
-                    { key: 'outcome', label: 'Outcome', align: 'left' },
-                    { key: 'bet', label: 'Bet', align: 'right' },
-                    { key: 'completed', label: 'Completed', align: 'left' },
-                  ].map((col) => {
-                    const isActive = historySortKey === col.key
-                    const arrow = isActive ? (historySortDirection === 'desc' ? '▼' : '▲') : ''
-                    return (
-                      <th
-                        key={col.key}
-                        style={{
-                          textAlign: col.align,
-                          padding: '4px 6px',
-                          whiteSpace: 'nowrap',
-                          cursor: 'pointer',
-                          color: isActive ? 'var(--color-primary-lightest)' : 'var(--color-primary-lighter)',
-                        }}
-                        onClick={() => handleHistorySortChange(col.key)}
-                      >
-                        {col.label} {arrow}
-                      </th>
-                    )
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {historyFetching && (
-                  <tr>
-                    <td colSpan={5} style={{ padding: '18px', textAlign: 'center' }}>
-                      Loading history…
-                    </td>
-                  </tr>
-                )}
-                {historyError && !historyFetching && (
-                  <tr>
-                    <td
-                      colSpan={5}
-                      style={{ padding: '18px', textAlign: 'center', color: 'var(--color-error, #ff5c8d)' }}
-                    >
-                      Failed to load history. Please try again.
-                    </td>
-                  </tr>
-                )}
-                {!historyFetching && !historyError && historyRows.length === 0 && (
-                  <tr>
-                    <td colSpan={5} style={{ padding: '18px', textAlign: 'center' }}>
-                      No completed games found.
-                    </td>
-                  </tr>
-                )}
-                {!historyFetching &&
-                  !historyError &&
-                  historyRows.map((row) => {
-                    const betAmount = row.betamount ? (Number(row.betamount) / 1000).toFixed(3) : null
-                    const betAsset = row.betasset ? String(row.betasset).toUpperCase() : ''
-                    const betDisplay = betAmount ? `${betAmount} ${betAsset}`.trim() : '—'
-
-                    return (
-                      <tr key={row.id}>
-                        <td style={{ padding: '4px 6px', textAlign: 'left' }}>{row.name || `Game #${row.id}`}</td>
-                        <td style={{ padding: '4px 6px', textAlign: 'left' }}>{formatOpponent(row)}</td>
-                        <td style={{ padding: '4px 6px', textAlign: 'left' }}>{formatOutcome(row)}</td>
-                        <td style={{ padding: '4px 6px', textAlign: 'right' }}>{betDisplay}</td>
-                        <td style={{ padding: '4px 6px', textAlign: 'left' }}>{formatCompletedAt(row.indexer_ts)}</td>
-                      </tr>
-                    )
-                  })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-    </div>
+  const historyTab = !user ? (
+    <p className="dim">Sign in to view your recent games.</p>
+  ) : (
+    <StatsTable
+      loading={historyFetching}
+      error={historyError && 'Failed to load history. Please try again.'}
+      empty="No completed games found."
+      headers={sortable(HISTORY_COLUMNS, historySortKey, historySortDirection, handleHistorySortChange)}
+      rows={historyRows.map((row) => ({
+        key: row.id,
+        cells: [
+          <span className="bright">{row.name || `Game #${row.id}`}</span>,
+          formatOpponent(row),
+          formatOutcome(row),
+          right(row.betamount ? `${(Number(row.betamount) / 1000).toFixed(3)} ${String(row.betasset ?? '').toUpperCase()}` : '—'),
+          formatCompletedAt(row.indexer_ts),
+        ],
+      }))}
+    />
   )
 
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px' }}>
-     <Tabs
-  tabs={[
-    { id: 'leaderboard', label: 'Leaderboard' },
-    { id: 'history', label: 'History' },
-    { id: 'info', label: 'Game Info' },
-  ]}
-  activeTab={activeTab}
-  onChange={setActiveTab}
-/>
+    <div className="fill">
+      <Tabs
+        tabs={[
+          { id: 'leaderboard', label: 'Leaderboard' },
+          { id: 'history', label: 'History' },
+          { id: 'info', label: 'Game Info' },
+        ]}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+      />
       {activeTab === 'leaderboard' && (
-        <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
-          {[
-            { key: 'season', label: 'Current Season' },
-            { key: 'all', label: 'All Time' },
-          ].map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              className="tabs-button"
-              style={{
-                flex: '0 0 auto',
-                padding: '6px 12px',
-                border: '1px solid var(--color-primary-darkest)',
-                background: leaderboardScope === key ? 'var(--color-primary-darker)' : 'transparent',
-                color: leaderboardScope === key ? 'black' : 'var(--color-primary-lightest)',
-                cursor: 'pointer',
-                fontSize: 'var(--font-size-base)',
-                letterSpacing: '0.04em',
-              }}
-              onClick={() => handleScopeChange(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
+        <>
+          <Tabs
+            small
+            tabs={[
+              { id: 'season', label: 'Current season' },
+              { id: 'all', label: 'All time' },
+            ]}
+            activeTab={leaderboardScope}
+            onChange={setLeaderboardScope}
+          />
+          {leaderboardTab}
+        </>
       )}
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-        {activeTab === 'info' ? infoTab : activeTab === 'history' ? historyTab : leaderboardTab}
-      </div>
+      {activeTab === 'history' && historyTab}
+      {activeTab === 'info' && <div className="scroll">{infoTab}</div>}
     </div>
   )
+}
+
+function StatsTable({ loading, error, empty, headers, rows }) {
+  if (loading && rows.length === 0) return <Loading />
+  if (error) return <Notice>{error}</Notice>
+  if (rows.length === 0) return <p className="dim">{empty}</p>
+  return <DataTable headers={headers} rows={rows} />
 }

@@ -1,87 +1,62 @@
-import { GAME_STYLES } from './asciiGameEngine.js'
+const ARROWS = [
+  { key: 'up', glyph: '▲' },
+  { key: 'left', glyph: '◀' },
+  { key: 'right', glyph: '▶' },
+  { key: 'down', glyph: '▼' },
+]
 
-/**
- * Reusable Mobile Gamepad with D-pad and action buttons
- * @param {object} keysHeldRef - Ref object for tracking held keys
- * @param {object} config - Configuration for the gamepad
- * @param {boolean} config.showDpad - Whether to show the D-pad (default: true)
- * @param {boolean} config.showUp - Show up button on D-pad
- * @param {boolean} config.showDown - Show down button on D-pad
- * @param {boolean} config.showLeft - Show left button on D-pad
- * @param {boolean} config.showRight - Show right button on D-pad
- * @param {Array} config.actionButtons - Array of { label, key, onPress?, large? }
- */
-export default function MobileGamepad({ keysHeldRef, config = {} }) {
-  const {
-    showDpad = true,
-    showUp = false,
-    showDown = false,
-    showLeft = true,
-    showRight = true,
-    actionButtons = [{ label: 'ACTION', key: 'action' }],
-    dpadOpacity = 1,
-  } = config
-
-  const createTouchHandlers = (key) => ({
-    onTouchStart: (e) => { e.preventDefault(); keysHeldRef.current[key] = true },
-    onTouchEnd: (e) => { e.preventDefault(); keysHeldRef.current[key] = false },
-    onTouchCancel: (e) => { e.preventDefault(); keysHeldRef.current[key] = false },
-  })
-
-  const createActionHandlers = (btn) => {
-    if (btn.onPress) {
-      return {
-        onTouchStart: (e) => { e.preventDefault(); e.stopPropagation(); btn.onPress() },
-        onClick: (e) => { e.stopPropagation(); btn.onPress() },
-      }
-    }
+/** Buttons that act once per press, or set `held.current[key]` while they are down. */
+function touchHandlers(press, key, held) {
+  const stop = (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+  if (typeof press === 'function') {
+    // touchstart cancels the click that would follow, so a tap counts once
     return {
-      onTouchStart: (e) => { e.preventDefault(); keysHeldRef.current[btn.key] = true },
-      onTouchEnd: (e) => { e.preventDefault(); keysHeldRef.current[btn.key] = false },
-      onTouchCancel: (e) => { e.preventDefault(); keysHeldRef.current[btn.key] = false },
+      onTouchStart: (event) => { stop(event); press() },
+      onClick: (event) => { stop(event); press() },
     }
   }
+  const set = (value) => (event) => { stop(event); held.current[key] = value }
+  return {
+    onPointerDown: set(true),
+    onPointerUp: set(false),
+    onPointerCancel: set(false),
+    onPointerLeave: set(false),
+  }
+}
 
+/**
+ * On-screen controls for touch devices.
+ *
+ * dpad: which directions exist, e.g. { left: true, up: handler }.
+ * actions: { label, key } to hold, { label, onPress } to tap.
+ * `keysHeldRef` is only needed for buttons that are held.
+ */
+export default function MobileGamepad({ keysHeldRef, dpad = {}, actions = [] }) {
   return (
-    <div style={GAME_STYLES.gamepad}>
-      {/* D-Pad (Left) */}
-      <div style={{ ...GAME_STYLES.dpad, opacity: showDpad ? dpadOpacity : 0.2 }}>
-        <div /> {/* Empty top-left */}
-        {showUp ? (
-          <button style={GAME_STYLES.dpadButton} {...createTouchHandlers('up')}>▲</button>
-        ) : (
-          <div style={GAME_STYLES.dpadCenter} />
+    <div className="gamepad">
+      <div className="gamepad__dpad" data-unused={Object.keys(dpad).length === 0}>
+        <span className="gamepad__center" />
+        {ARROWS.map(({ key, glyph }) =>
+          dpad[key] ? (
+            <button
+              key={key}
+              type="button"
+              data-key={key}
+              aria-label={key}
+              {...touchHandlers(dpad[key], key, keysHeldRef)}
+            >
+              {glyph}
+            </button>
+          ) : null,
         )}
-        <div /> {/* Empty top-right */}
-        {showLeft ? (
-          <button style={GAME_STYLES.dpadButton} {...createTouchHandlers('left')}>◀</button>
-        ) : (
-          <div style={GAME_STYLES.dpadCenter} />
-        )}
-        <div style={GAME_STYLES.dpadCenter} /> {/* Center */}
-        {showRight ? (
-          <button style={GAME_STYLES.dpadButton} {...createTouchHandlers('right')}>▶</button>
-        ) : (
-          <div style={GAME_STYLES.dpadCenter} />
-        )}
-        <div /> {/* Empty bottom-left */}
-        {showDown ? (
-          <button style={GAME_STYLES.dpadButton} {...createTouchHandlers('down')}>▼</button>
-        ) : (
-          <div style={GAME_STYLES.dpadCenter} />
-        )}
-        <div /> {/* Empty bottom-right */}
       </div>
-
-      {/* Action Buttons (Right) */}
-      <div style={GAME_STYLES.actionButtons}>
-        {actionButtons.map((btn, idx) => (
-          <button
-            key={idx}
-            style={btn.large !== false ? GAME_STYLES.actionButtonLarge : GAME_STYLES.actionButton}
-            {...createActionHandlers(btn)}
-          >
-            {btn.label}
+      <div className="gamepad__actions">
+        {actions.map(({ label, key, onPress }) => (
+          <button key={label} type="button" {...touchHandlers(onPress, key, keysHeldRef)}>
+            {label}
           </button>
         ))}
       </div>

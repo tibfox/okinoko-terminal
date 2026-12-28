@@ -1,106 +1,56 @@
-import { useState, useEffect, useRef, useContext, useCallback } from 'preact/hooks'
-import { getLogs, clearLogs, subscribe } from '../lib/debugConsole.js'
+import { useCallback, useContext, useEffect, useRef, useState } from 'preact/hooks'
+import { clearLogs, getLogs, subscribe } from '../lib/debugConsole.js'
 import { PopupContext } from '../popup/context.js'
+import Button from './ui/Button.jsx'
+import { Tabs } from './ui/Tabs.jsx'
 
-const LEVEL_COLORS = {
-  log: 'var(--color-primary-lighter)',
-  info: '#58a6ff',
-  warn: '#d29922',
-  error: '#f85149',
-  debug: '#8b949e',
-}
+const LEVELS = [
+  { id: 'all', label: 'All' },
+  { id: 'log', label: 'Log' },
+  { id: 'info', label: 'Info' },
+  { id: 'warn', label: 'Warn' },
+  { id: 'error', label: 'Error' },
+]
+
+const TONE = { log: 'text', info: 'info', warn: 'warn', error: 'err', debug: 'dim' }
+
+const timeOf = (ts) =>
+  new Date(ts).toLocaleTimeString('en-US', {
+    hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3,
+  })
 
 export function DebugConsoleContent() {
   const [logs, setLogs] = useState(getLogs)
-  const [filter, setFilter] = useState('')
-  const bottomRef = useRef(null)
+  const [level, setLevel] = useState('all')
+  const listRef = useRef(null)
 
   useEffect(() => subscribe(setLogs), [])
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    listRef.current.scrollTop = listRef.current.scrollHeight
   }, [logs])
 
-  const filtered = filter
-    ? logs.filter(e => e.level === filter)
-    : logs
+  const visible = level === 'all' ? logs : logs.filter((entry) => entry.level === level)
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '60vh', gap: '8px' }}>
-      {/* Toolbar */}
-      <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexShrink: 0 }}>
-        {['', 'log', 'warn', 'error', 'info'].map(f => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            style={{
-              padding: '2px 8px',
-              fontSize: '11px',
-              background: filter === f ? 'var(--color-primary)' : 'transparent',
-              color: filter === f ? '#000' : (LEVEL_COLORS[f] || 'var(--color-primary-lighter)'),
-              border: '1px solid var(--color-primary-darkest)',
-              borderRadius: '3px',
-              cursor: 'pointer',
-            }}
-          >
-            {f || 'all'}
-          </button>
-        ))}
-        <div style={{ flex: 1 }} />
-        <span style={{ color: 'var(--color-primary-darker)', fontSize: '11px' }}>
-          {filtered.length} entries
-        </span>
-        <button
-          onClick={clearLogs}
-          style={{
-            padding: '2px 8px',
-            fontSize: '11px',
-            background: 'transparent',
-            color: '#f85149',
-            border: '1px solid #f85149',
-            borderRadius: '3px',
-            cursor: 'pointer',
-          }}
-        >
-          clear
-        </button>
+    <div className="col gap-2">
+      <div className="flex wrap gap-2 items-center">
+        <Tabs small tabs={LEVELS} activeTab={level} onChange={setLevel} />
+        <span className="dim ml-auto">{visible.length} entries</span>
+        <Button small variant="danger" onClick={clearLogs}>Clear</Button>
       </div>
-
-      {/* Log entries */}
-      <div
-        class="neon-scroll"
-        style={{
-          flex: 1,
-          overflow: 'auto',
-          background: 'rgba(0,0,0,0.4)',
-          borderRadius: '4px',
-          padding: '6px',
-          fontFamily: 'monospace',
-          fontSize: '11px',
-          lineHeight: '1.5',
-        }}
-      >
-        {filtered.length === 0 && (
-          <div style={{ color: 'var(--color-primary-darker)', padding: '12px', textAlign: 'center' }}>
-            No log entries
+      <div className="console console--tall" ref={listRef} role="log">
+        {visible.length === 0 && <div className="dim">No log entries</div>}
+        {visible.map((entry, i) => (
+          <div key={i} className={TONE[entry.level] ?? 'text'}>
+            <span className="dim">{timeOf(entry.ts)}</span> {entry.msg}
           </div>
-        )}
-        {filtered.map((entry, i) => {
-          const time = new Date(entry.ts).toLocaleTimeString('en-US', { hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit', fractionalSecondDigits: 3 })
-          return (
-            <div key={i} style={{ color: LEVEL_COLORS[entry.level] || '#ccc', wordBreak: 'break-all', borderBottom: '1px solid rgba(255,255,255,0.03)', padding: '1px 0' }}>
-              <span style={{ color: 'var(--color-primary-darker)', marginRight: '6px' }}>{time}</span>
-              <span style={{ color: LEVEL_COLORS[entry.level], opacity: 0.6, marginRight: '6px' }}>[{entry.level}]</span>
-              {entry.msg}
-            </div>
-          )
-        })}
-        <div ref={bottomRef} />
+        ))}
       </div>
     </div>
   )
 }
 
-/** Hook to register triple-tap and Ctrl+Shift+D to open the debug console */
+/** Hook to register five quick taps and Ctrl+Shift+D to open the debug console */
 export function useDebugConsole() {
   const popup = useContext(PopupContext)
   const tapCount = useRef(0)
@@ -124,7 +74,7 @@ export function useDebugConsole() {
     }
     window.addEventListener('keydown', onKeyDown)
 
-    // Triple-tap on mobile (anywhere)
+    // Five quick taps on a phone (anywhere)
     const onTouchEnd = () => {
       tapCount.current++
       clearTimeout(tapTimer.current)

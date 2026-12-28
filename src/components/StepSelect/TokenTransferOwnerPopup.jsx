@@ -1,22 +1,13 @@
 import { useState, useMemo } from 'preact/hooks'
-import { KeyTypes } from '@aioha/aioha'
-import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
-import FormField from '../common/FormField.jsx'
-import useTrackedContract from '../../lib/useTrackedContract.js'
-
-const normalizeReceiver = (val) => {
-  let next = val.replace(/@/g, '')
-  if (!next.startsWith('hive:') && next.trim() !== '') {
-    next = 'hive:' + next.replace(/^hive:/, '').replace(/^:+/, '')
-  }
-  return next
-}
+import TextField from '../ui/TextField.jsx'
+import FormField from '../ui/FormField.jsx'
+import useContractAction from '../../lib/useContractAction.js'
+import { normalizeReceiver } from '../../lib/tokenFormat.js'
+import Button from '../ui/Button.jsx'
 
 export default function TokenTransferOwnerPopup({ onClose, onSuccess, aioha, user, contractId, tokenInfo }) {
-  const { callContract } = useTrackedContract(aioha)
+  const { run, busy, error } = useContractAction(aioha)
   const [newOwner, setNewOwner] = useState('hive:')
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [error, setError] = useState(null)
 
   const validation = useMemo(() => {
     const ownerName = newOwner.startsWith('hive:') ? newOwner.slice(5) : newOwner
@@ -28,85 +19,48 @@ export default function TokenTransferOwnerPopup({ onClose, onSuccess, aioha, use
   }, [newOwner, user])
 
   const handleTransfer = async () => {
-    if (!validation.valid || isProcessing) return
-    setIsProcessing(true)
-    setError(null)
-
-    try {
-      const res = await callContract(
-        contractId,
-        'changeOwner',
-        { newOwner },
-        10000,
-        [],
-        KeyTypes.Active,
-      )
-
-      if (res?.success) {
+    if (!validation.valid || busy) return
+    await run(contractId, 'changeOwner', { newOwner }, {
+      onSuccess: () => {
         onSuccess?.()
         onClose()
-      } else {
-        setError(res?.error || 'Transaction failed')
-      }
-    } catch (err) {
-      setError(err.message || 'Unknown error')
-    } finally {
-      setIsProcessing(false)
-    }
+      },
+    })
   }
 
-  const canSubmit = validation.valid && !isProcessing
+  const canSubmit = validation.valid && !busy
 
   return (
-    <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '60vh', overflowY: 'auto' }}>
-      <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', marginBottom: '0.25rem' }}>
+    <div className="form">
+      <div className="dim mb-1">
         {tokenInfo?.name || 'Token'} ({tokenInfo?.symbol || '???'}) — Transfer Ownership
       </div>
 
-      <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', padding: '0.5rem', border: '1px solid #ff4444', marginBottom: '0.25rem' }}>
+      <div className="err p-2 mb-1" style={{ border: '1px solid var(--err)' }}>
         Warning: This will permanently transfer control of this token contract. The new owner will be able to mint tokens and manage the contract. This action cannot be undone.
       </div>
 
       <FormField label="New Owner" mandatory hintText="The Hive account that will become the new contract owner.">
         {({ labelText }) => (
-          <FloatingLabelInput
+          <TextField
             label={labelText}
             type="text"
             value={newOwner}
             onChange={(e) => setNewOwner(normalizeReceiver(e.target.value))}
             placeholder="hive:username"
-            style={{ width: '100%' }}
           />
         )}
       </FormField>
 
       {(error || validation.error) && (
-        <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', padding: '0.25rem 0' }}>
+        <div className="notice notice--err">
           {error || validation.error}
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={handleTransfer}
-        disabled={!canSubmit}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          background: canSubmit ? 'var(--color-primary-darkest)' : 'transparent',
-          color: canSubmit ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-          padding: '0.75rem 1rem',
-          cursor: canSubmit ? 'pointer' : 'not-allowed',
-          fontSize: 'var(--font-size-base)',
-          letterSpacing: '0.2em',
-          textTransform: 'uppercase',
-          fontFamily: 'var(--font-family-base)',
-          transition: 'all 0.2s ease',
-          opacity: canSubmit ? 1 : 0.4,
-          marginTop: '0.5rem',
-        }}
-      >
-        {isProcessing ? 'Transferring...' : 'Transfer Ownership'}
-      </button>
+      <Button variant="primary" block onClick={handleTransfer} disabled={!canSubmit}>
+        {busy ? 'Transferring...' : 'Transfer Ownership'}
+      </Button>
     </div>
   )
 }

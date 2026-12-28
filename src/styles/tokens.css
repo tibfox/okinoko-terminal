@@ -1,0 +1,77 @@
+/*
+ * Design tokens.
+ *
+ * Everything is derived from --accent, so the theme picker only has to set
+ * that one value (see lib/theme.js). Components use the role tokens below and
+ * never a raw colour.
+ */
+:root {
+  --accent: #ffb000;
+
+  /* surfaces */
+  --bg: color-mix(in srgb, var(--accent) 5%, #060300);
+  --surface: color-mix(in srgb, var(--accent) 7%, #080400);
+  --well: color-mix(in srgb, var(--accent) 3%, #040200);
+  --raise-soft: color-mix(in srgb, var(--accent) 11%, var(--bg));
+  --raise: color-mix(in srgb, var(--accent) 19%, var(--bg));
+
+  /* text */
+  --bright: color-mix(in srgb, var(--accent) 48%, #fff);
+  --text: color-mix(in srgb, var(--accent) 86%, #fff);
+  --dim: color-mix(in srgb, var(--accent) 66%, var(--bg));
+  --on-accent: color-mix(in srgb, var(--accent) 6%, #0a0400);
+
+  /* lines */
+  --line-soft: color-mix(in srgb, var(--accent) 17%, var(--bg));
+  --line: color-mix(in srgb, var(--accent) 37%, var(--bg));
+  --line-strong: color-mix(in srgb, var(--accent) 60%, var(--bg));
+  --glow: color-mix(in srgb, var(--accent) 45%, transparent);
+
+  /* status */
+  --ok: #9fe08a;
+  --err: #ff7a55;
+  --warn: #ffd166;
+  --info: #9fd4ff;
+  --alt: #e2a6ff;
+  --err-soft: color-mix(in srgb, var(--err) 15%, var(--bg));
+  --ok-soft: color-mix(in srgb, var(--ok) 13%, var(--bg));
+  --warn-soft: color-mix(in srgb, var(--warn) 13%, var(--bg));
+
+  /* type: VT323 is a bitmap face, it is only crisp at these steps */
+  --font: 'VT323', 'DotGothic16', ui-monospace, monospace;
+  --fs: 1.25rem;
+  --fs-small: 1.0625rem;
+  --fs-large: 1.5rem;
+  --lh: 1.2;
+
+  /* shell */
+  --bezel: 22px;
+  --bezel-foot: 26px;
+  --bar: 34px;
+  --control: 40px;
+
+  --z-window: 10;
+  --z-bar: 5000;
+  --z-menu: 6000;
+  --z-popup: 7000;
+  --z-modal: 8000;
+  --z-hint: 9000;
+  --z-overlay: 9500;
+  --z-crt: 9999;
+}
+
+@media (max-width: 1250px) {
+  :root {
+    --bezel: 12px;
+    --bezel-foot: 22px;
+  }
+}
+
+@media (max-width: 899px) {
+  :root {
+    --bezel: 0px;
+    --bezel-foot: 0px;
+    --bar: 44px;
+    --control: 44px;
+  }
+}

@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'preact/hooks'
+import { useState } from 'preact/hooks'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus, faXmark } from '@fortawesome/free-solid-svg-icons'
-import NeonSwitch from './NeonSwitch.jsx'
+import Switch from '../ui/Switch.jsx'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
+import Button from '../ui/Button.jsx'
 
 /**
  * Winner prizes input component for split_prize_defined
@@ -16,13 +17,6 @@ import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
 export default function WinnerPrizesInput({ winners = [], onChange }) {
   const assetSymbols = useAssetSymbols()
   const [newWinnerAddress, setNewWinnerAddress] = useState('')
-
-  const baseInputStyle = {
-    background: 'transparent',
-    border: '1px solid var(--color-primary-darkest)',
-    color: 'var(--color-primary-lighter)',
-    padding: '6px 8px',
-  }
 
   // Get the mode (isFixed) for a given asset from previous winners
   const getAssetMode = (asset) => {
@@ -174,24 +168,11 @@ export default function WinnerPrizesInput({ winners = [], onChange }) {
   const validation = validateAssetModes()
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '12px',
-        width: '100%',
-      }}
-    >
+    <div className="col gap-3 w-full">
       {/* Validation warning for mixed modes */}
       {!validation.valid && (
         <div
-          style={{
-            padding: '8px 12px',
-            border: '1px solid var(--color-warning)',
-            background: 'rgba(255, 165, 0, 0.1)',
-            color: 'var(--color-warning)',
-            fontSize: 'var(--font-size-base)',
-          }}
+          className="warn" style={{ padding: '8px 12px', border: '1px solid var(--warn)', background: 'var(--warn-soft)' }}
         >
           ⚠ Asset {validation.asset?.toUpperCase()} mixes percentage and fixed modes across winners. Each asset must use the same mode for all winners.
         </div>
@@ -199,102 +180,53 @@ export default function WinnerPrizesInput({ winners = [], onChange }) {
 
       {/* Winners list */}
       {winners.length === 0 ? (
-        <span
-          style={{
-            color: 'var(--color-primary-lighter)',
-            opacity: 0.8,
-            fontSize: 'var(--font-size-base)',
-          }}
-        >
+        <span className="dim">
           No winners defined yet. Add winners below.
         </span>
       ) : (
         winners.map((winner, winnerIndex) => (
           <div
             key={`winner-${winnerIndex}`}
-            style={{
-              border: '1px solid var(--color-primary-darkest)',
-              background: 'rgba(0, 255, 255, 0.03)',
-              padding: '12px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-            }}
+            className="line raise-soft p-3 col gap-2"
           >
             {/* Winner header: Address and remove button */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="flex items-center gap-2">
               <input
                 type="text"
                 value={winner.address}
                 onChange={(e) => updateWinnerAddress(winnerIndex, e.target.value)}
                 onBlur={(e) => handleWinnerAddressBlur(winnerIndex, e.target.value)}
                 placeholder="hive:username or @username"
-                style={{
-                  ...baseInputStyle,
-                  flex: 1,
-                }}
+                style={{ flex: 1 }}
               />
               <button
                 onClick={() => removeWinner(winnerIndex)}
-                style={{
-                  background: 'transparent',
-                  border: 'none',
-                  color: 'var(--color-primary-lighter)',
-                  cursor: 'pointer',
-                  padding: '4px 8px',
-                  opacity: 0.7,
-                }}
+                className="pointer dim" style={{ padding: '4px 8px' }}
                 title="Remove winner"
               >
-                <FontAwesomeIcon icon={faXmark} style={
-                    {fontSize:'0.9rem'}}/>
+                <FontAwesomeIcon icon={faXmark}/>
               </button>
             </div>
 
             {/* Prizes for this winner */}
             <div
-              style={{
-                paddingLeft: '12px',
-                borderLeft: '2px solid var(--color-primary-darkest)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-              }}
+              className="col gap-2" style={{ paddingLeft: '12px', borderLeft: '2px solid var(--line)' }}
             >
               {winner.prizes?.length === 0 ? (
-                <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.7, fontSize: 'var(--font-size-base)' }}>
+                <span className="dim">
                   No prizes defined
                 </span>
               ) : (
                 winner.prizes?.map((prize, prizeIndex) => (
                   <div
                     key={`prize-${winnerIndex}-${prizeIndex}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      flexWrap: 'wrap',
-                    }}
+                    className="flex items-center gap-2 wrap"
                   >
                     {/* Asset dropdown */}
                     <select
-                      className="vsc-input"
+                      className="input input--select"
                       value={prize.asset}
                       onChange={(e) => updatePrize(winnerIndex, prizeIndex, { asset: e.target.value })}
-                      style={{
-                        ...baseInputStyle,
-                        width: '90px',
-                        cursor: 'pointer',
-                        appearance: 'none',
-                        backgroundColor: 'black',
-                        padding: '0 20px 0 8px',
-                        backgroundImage:
-                          'linear-gradient(45deg, transparent 50%, var(--color-primary-lighter) 50%), linear-gradient(135deg, var(--color-primary-lighter) 50%, transparent 50%)',
-                        backgroundPosition:
-                          'calc(100% - 12px) center, calc(100% - 7px) center',
-                        backgroundSize: '5px 5px, 5px 5px',
-                        backgroundRepeat: 'no-repeat',
-                      }}
                     >
                       <option value="hive">{assetSymbols.HIVE}</option>
                       <option value="hbd">{assetSymbols.HBD}</option>
@@ -302,7 +234,7 @@ export default function WinnerPrizesInput({ winners = [], onChange }) {
 
                     {/* Amount/Percentage switch */}
                     <div style={{ minWidth: '140px' }}>
-                      <NeonSwitch
+                      <Switch
                         name={prize.isFixed ? 'Fixed' : 'Percentage'}
                         checked={prize.isFixed}
                         onChange={(val) => updatePrize(winnerIndex, prizeIndex, { isFixed: val })}
@@ -318,30 +250,19 @@ export default function WinnerPrizesInput({ winners = [], onChange }) {
                       onBlur={(e) => handleAmountBlur(winnerIndex, prizeIndex, e.target.value)}
                       placeholder={prize.isFixed ? '0.000' : '0.0'}
                       step={prize.isFixed ? '0.001' : '0.1'}
-                      style={{
-                        ...baseInputStyle,
-                        width: '100px',
-                      }}
+                      style={{ width: '100px' }}
                     />
-                    <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+                    <span className="text">
                       {prize.isFixed ? prize.asset.toUpperCase() : '%'}
                     </span>
 
                     {/* Remove prize button */}
                     <button
                       onClick={() => removePrize(winnerIndex, prizeIndex)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary-lighter)',
-                        cursor: 'pointer',
-                        padding: '2px 6px',
-                        opacity: 0.7,
-                      }}
+                      className="pointer dim" style={{ padding: '2px 6px' }}
                       title="Remove prize"
                     >
-                      <FontAwesomeIcon icon={faXmark} style={
-                    {fontSize:'0.9rem'}}/>
+                      <FontAwesomeIcon icon={faXmark}/>
                     </button>
                   </div>
                 ))
@@ -354,29 +275,15 @@ export default function WinnerPrizesInput({ winners = [], onChange }) {
                 const canAddPrize = availableAssets.length > 0
 
                 return (
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <div className="flex gap-2 items-center">
                     {canAddPrize ? (
                       availableAssets.map(asset => (
-                        <button
-                          key={asset}
-                          type="button"
-                          onClick={() => addPrize(winnerIndex, asset)}
-                          style={{
-                            background: 'transparent',
-                            border: '1px solid var(--color-primary-darker)',
-                            color: 'var(--color-primary)',
-                            cursor: 'pointer',
-                            padding: '4px 8px',
-                            fontSize: 'var(--font-size-base)',
-                          }}
-                          title={`Add ${asset.toUpperCase()} prize`}
-                        >
-                          <FontAwesomeIcon icon={faPlus} style={
-                    {fontSize:'0.9rem'}}/> {asset.toUpperCase()}
-                        </button>
+                        <Button small key={asset} onClick={() => addPrize(winnerIndex, asset)} title={`Add ${asset.toUpperCase()} prize`}>
+                          <FontAwesomeIcon icon={faPlus}/> {asset.toUpperCase()}
+                        </Button>
                       ))
                     ) : (
-                      <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.7, fontSize: 'var(--font-size-base)' }}>
+                      <span className="dim">
                         All assets added
                       </span>
                     )}
@@ -390,13 +297,7 @@ export default function WinnerPrizesInput({ winners = [], onChange }) {
 
       {/* Add new winner */}
       <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '8px',
-          padding: '8px',
-          border: '1px dashed var(--color-primary-darkest)',
-        }}
+        className="flex items-center gap-2 p-2" style={{ border: '1px dashed var(--line)' }}
       >
         <input
           type="text"
@@ -409,28 +310,11 @@ export default function WinnerPrizesInput({ winners = [], onChange }) {
             }
           }}
           placeholder="hive:username or @username"
-          style={{
-            ...baseInputStyle,
-            flex: 1,
-          }}
+          style={{ flex: 1 }}
         />
-        <button
-          type="button"
-          onClick={addWinner}
-          disabled={!newWinnerAddress.trim()}
-          style={{
-            background: 'transparent',
-            border: '1px solid var(--color-primary-darker)',
-            color: newWinnerAddress.trim() ? 'var(--color-primary)' : 'gray',
-            cursor: newWinnerAddress.trim() ? 'pointer' : 'not-allowed',
-            padding: '6px 10px',
-            fontSize: 'var(--font-size-base)',
-          }}
-          title="Add winner"
-        >
-          <FontAwesomeIcon icon={faPlus} style={
-                    {fontSize:'0.9rem'}}/> Add Winner
-        </button>
+        <Button small onClick={addWinner} disabled={!newWinnerAddress.trim()} title="Add winner">
+          <FontAwesomeIcon icon={faPlus}/> Add Winner
+        </Button>
       </div>
     </div>
   )

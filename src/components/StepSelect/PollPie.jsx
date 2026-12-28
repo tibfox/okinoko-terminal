@@ -1,38 +1,27 @@
-const SEG_COLORS = ['#4fd1c5', '#ed64a6', '#63b3ed', '#f6ad55', '#9f7aea', '#68d391', '#f56565']
+import { PIE_COLORS } from './daoHelpers.js'
 
+/** Ring chart; the parts' percentages add up to 100 at most. */
 export default function PollPie({ parts, size = 120 }) {
-  const radius = size * 0.2667 // scale radius with size (approx 32 when size=120)
-  const strokeWidth = Math.max(8, size * 0.1333) // keep proportional thickness
+  const radius = size * 0.27
+  const strokeWidth = Math.max(8, size * 0.13)
   const center = size / 2
   const circumference = 2 * Math.PI * radius
-  let startAngle = -90
+  const ring = { cx: center, cy: center, r: radius, fill: 'none', strokeWidth }
+  let turned = 0
+
   return (
-    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-      <circle
-        cx={center}
-        cy={center}
-        r={radius}
-        fill="transparent"
-        stroke="var(--color-primary-darkest)"
-        strokeWidth={strokeWidth}
-      />
-      {parts.map((part, idx) => {
-        const pct = Math.max(0, Math.min(100, part.percent || 0))
-        const dash = (pct / 100) * circumference
-        const gap = circumference - dash
-        const rotate = startAngle
-        startAngle += (pct / 100) * 360
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} role="img" aria-label="Votes">
+      <circle {...ring} stroke="var(--line-soft)" />
+      {parts.map((part, index) => {
+        const share = Math.max(0, Math.min(100, part.percent || 0)) / 100
+        const rotate = -90 + turned * 360
+        turned += share
         return (
           <circle
-            key={`pie-${idx}`}
-            cx={center}
-            cy={center}
-            r={radius}
-            fill="transparent"
-            stroke={SEG_COLORS[idx % SEG_COLORS.length]}
-            strokeWidth={strokeWidth}
-            strokeDasharray={`${dash} ${gap}`}
-            strokeDashoffset="0"
+            key={index}
+            {...ring}
+            stroke={PIE_COLORS[index % PIE_COLORS.length]}
+            strokeDasharray={`${share * circumference} ${circumference}`}
             transform={`rotate(${rotate} ${center} ${center})`}
           />
         )

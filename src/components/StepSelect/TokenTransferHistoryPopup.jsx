@@ -1,7 +1,8 @@
 import { useState, useEffect, useMemo } from 'preact/hooks'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faSpinner, faArrowRight, faArrowLeft, faFire, faHammer, faRocket, faPause, faPlay, faUserShield, faHandshake } from '@fortawesome/free-solid-svg-icons'
-import DataTable from '../common/DataTable.jsx'
+import { shortAccount } from '../../lib/accounts.js'
+import DataTable from '../ui/DataTable.jsx'
 
 function formatTokenAmount(amount, decimals) {
   if (!amount) return '0'
@@ -13,24 +14,24 @@ function formatTokenAmount(amount, decimals) {
 function classifyEvent(evt, userAccount) {
   switch (evt._type) {
     case 'init':
-      return { type: 'Init', icon: faRocket, color: '#74c0fc' }
+      return { type: 'Init', icon: faRocket, color: 'var(--info)' }
     case 'pause':
-      return { type: 'Pause', icon: faPause, color: '#f0ad4e' }
+      return { type: 'Pause', icon: faPause, color: 'var(--warn)' }
     case 'unpause':
-      return { type: 'Unpause', icon: faPlay, color: '#51cf66' }
+      return { type: 'Unpause', icon: faPlay, color: 'var(--ok)' }
     case 'owner_change':
-      return { type: 'Owner Change', icon: faUserShield, color: '#da77f2' }
+      return { type: 'Owner Change', icon: faUserShield, color: 'var(--alt)' }
     case 'approval':
-      return { type: 'Approval', icon: faHandshake, color: '#74c0fc' }
+      return { type: 'Approval', icon: faHandshake, color: 'var(--info)' }
     case 'transfer': {
-      if (evt.from === '') return { type: 'Mint', icon: faHammer, color: '#f0ad4e' }
-      if (evt.to === '') return { type: 'Burn', icon: faFire, color: '#ff6b6b' }
-      if (evt.to === userAccount) return { type: 'Received', icon: faArrowLeft, color: '#51cf66' }
-      if (evt.from === userAccount) return { type: 'Sent', icon: faArrowRight, color: '#ff6b6b' }
-      return { type: 'Transfer', icon: faArrowRight, color: 'var(--color-primary-darker)' }
+      if (evt.from === '') return { type: 'Mint', icon: faHammer, color: 'var(--warn)' }
+      if (evt.to === '') return { type: 'Burn', icon: faFire, color: 'var(--err)' }
+      if (evt.to === userAccount) return { type: 'Received', icon: faArrowLeft, color: 'var(--ok)' }
+      if (evt.from === userAccount) return { type: 'Sent', icon: faArrowRight, color: 'var(--err)' }
+      return { type: 'Transfer', icon: faArrowRight, color: 'var(--dim)' }
     }
     default:
-      return { type: evt._type, icon: faArrowRight, color: 'var(--color-primary-darker)' }
+      return { type: evt._type, icon: faArrowRight, color: 'var(--dim)' }
   }
 }
 
@@ -39,16 +40,16 @@ function getEventDetail(evt, decimals) {
     case 'init':
       return `${evt.name} (${evt.symbol}), ${evt.decimals} decimals`
     case 'pause':
-      return `by ${evt.by}`
+      return `by ${shortAccount(evt.by)}`
     case 'unpause':
-      return `by ${evt.by}`
+      return `by ${shortAccount(evt.by)}`
     case 'owner_change':
-      return `${evt.previous_owner} → ${evt.new_owner}`
+      return `${shortAccount(evt.previous_owner)} → ${shortAccount(evt.new_owner)}`
     case 'approval':
-      return `${evt.owner} → ${evt.spender}: ${formatTokenAmount(evt.amount, decimals)}`
+      return `${shortAccount(evt.owner)} → ${shortAccount(evt.spender)}: ${formatTokenAmount(evt.amount, decimals)}`
     case 'transfer': {
-      const from = evt.from === '' ? 'Mint' : evt.from
-      const to = evt.to === '' ? 'Burn' : evt.to
+      const from = evt.from === '' ? 'Mint' : shortAccount(evt.from)
+      const to = evt.to === '' ? 'Burn' : shortAccount(evt.to)
       return `${from} → ${to}`
     }
     default:
@@ -210,41 +211,41 @@ export default function TokenTransferHistoryPopup({ contractId, tokenInfo, hasur
 
   if (loading) {
     return (
-      <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>
-        <FontAwesomeIcon icon={faSpinner} spin style={{ marginRight: '6px' }} />
+      <p className="text" style={{ padding: '8px 2px' }}>
+        <FontAwesomeIcon icon={faSpinner} spin className="mr-1" />
         Loading history...
       </p>
     )
   }
 
   if (error) {
-    return <p style={{ color: '#ff4444', padding: '8px 2px' }}>{error}</p>
+    return <p className="err" style={{ padding: '8px 2px' }}>{error}</p>
   }
 
   if (events.length === 0) {
-    return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No events found for this token.</p>
+    return <p className="text" style={{ padding: '8px 2px' }}>No events found for this token.</p>
   }
 
   return (
-    <div className="neon-scroll" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-        <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)' }}>
+    <div className="scroll" style={{ maxHeight: '60vh' }}>
+      <div className="flex between items-center mb-2">
+        <div className="dim">
           {tokenInfo?.name || 'Token'} ({tokenInfo?.symbol || '???'}) — {filtered.length} event{filtered.length !== 1 ? 's' : ''}
         </div>
         {userAccount && (
-          <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--font-size-base)', color: 'var(--color-primary)', cursor: 'pointer' }}>
+          <label className="nowrap flex items-center gap-1 accent pointer">
             <input
               type="checkbox"
               checked={onlyMe}
               onChange={(e) => setOnlyMe(e.target.checked)}
-              style={{ accentColor: 'var(--color-primary)', cursor: 'pointer' }}
+              className="pointer" style={{ accentColor: 'var(--accent)' }}
             />
             Only me
           </label>
         )}
       </div>
       {filtered.length === 0 ? (
-        <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No matching events.</p>
+        <p className="text" style={{ padding: '8px 2px' }}>No matching events.</p>
       ) : (
       <DataTable
         headers={[
@@ -261,15 +262,15 @@ export default function TokenTransferHistoryPopup({ contractId, tokenInfo, hasur
             cells: [
               {
                 content: (
-                  <span style={{ color: cls.color, display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap' }}>
-                    <FontAwesomeIcon icon={cls.icon} style={{ fontSize: '0.75rem', width: '14px' }} />
+                  <span className="flex items-center gap-1 nowrap" style={{ color: cls.color }}>
+                    <FontAwesomeIcon icon={cls.icon} style={{ width: '14px' }} />
                     {cls.type}
                   </span>
                 ),
               },
               {
                 content: getEventDetail(evt, decimals),
-                style: { wordBreak: 'break-all' },
+                style: { whiteSpace: 'nowrap' },
               },
               {
                 content: amount,
@@ -277,7 +278,7 @@ export default function TokenTransferHistoryPopup({ contractId, tokenInfo, hasur
               },
               {
                 content: formatTime(evt.indexer_ts),
-                style: { fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', whiteSpace: 'nowrap' },
+                style: { fontSize: 'var(--fs)', color: 'var(--dim)', whiteSpace: 'nowrap' },
               },
             ],
           }

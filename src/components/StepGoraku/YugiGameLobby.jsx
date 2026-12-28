@@ -1,490 +1,136 @@
-import { useState, useMemo } from 'preact/hooks'
-import NeonButtonSimple from '../buttons/NeonButtonSimple.jsx'
-import NeonListDropdown from '../common/NeonListDropdown.jsx'
-import { getCookie, setCookie } from '../../lib/cookies.js'
-import { useIsMobile } from './shared/asciiGameEngine.js'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCoins, faFilter, faChevronLeft } from '@fortawesome/free-solid-svg-icons'
+import { useMemo, useState } from 'preact/hooks'
 import { useAioha } from '@aioha/react-ui'
-import { KeyTypes } from '@aioha/aioha'
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
+import { faCoins } from '@fortawesome/free-solid-svg-icons'
+import Button from '../ui/Button.jsx'
+import DataTable from '../ui/DataTable.jsx'
+import Dropdown from '../ui/Dropdown.jsx'
+import SortButton from '../ui/SortButton.jsx'
+import { Tabs } from '../ui/Tabs.jsx'
+import { getCookie, setCookie } from '../../lib/cookies.js'
+import BroadcastStatus from './BroadcastStatus.jsx'
+import { useGorakuAction } from './gorakuActions.js'
+import {
+  DUMMY_ACTIVE_EVENTS_LIST, DUMMY_CLOSED_EVENTS_LIST, DUMMY_EVENTS, DUMMY_GAME_MODES, DUMMY_LEADERBOARD,
+  DUMMY_PAST_SEASONS,
+} from './dummyLeaderboard.js'
 
-// Dummy global leaderboard data
-const DUMMY_LEADERBOARD = [
-  { player: 'cryptoninja', highscore: 892, total_points: 14250, avg_points: 100.4, game_count: 142, status: 'active' },
-  { player: 'pixelmaster', highscore: 1245, total_points: 12680, avg_points: 142.5, game_count: 89, status: 'active' },
-  { player: 'arcadeking', highscore: 1567, total_points: 28420, avg_points: 140.0, game_count: 203, status: 'active' },
-  { player: 'retrowave', highscore: 678, total_points: 7370, avg_points: 110.0, game_count: 67, status: 'closed' },
-  { player: 'neonsamurai', highscore: 934, total_points: 15600, avg_points: 100.0, game_count: 156, status: 'active' },
-  { player: 'bitrunner', highscore: 1823, total_points: 32760, avg_points: 140.0, game_count: 234, status: 'closed' },
-  { player: 'glitchwave', highscore: 456, total_points: 5400, avg_points: 120.0, game_count: 45, status: 'active' },
-  { player: 'synthknight', highscore: 1102, total_points: 21360, avg_points: 120.0, game_count: 178, status: 'active' },
+const BOARDS = [
+  { id: 'global', label: 'Global' },
+  { id: 'events', label: 'Events' },
 ]
 
-// Dummy events leaderboard data (with event names)
-const DUMMY_EVENTS = [
-  { player: 'eventmaster', highscore: 1450, total_points: 8500, avg_points: 170.0, game_count: 50, status: 'active', event: 'Summer Championship' },
-  { player: 'tourneyking', highscore: 1320, total_points: 7200, avg_points: 144.0, game_count: 50, status: 'active', event: 'Summer Championship' },
-  { player: 'arcadeking', highscore: 1180, total_points: 6800, avg_points: 136.0, game_count: 50, status: 'active', event: 'Weekly Challenge #12' },
-  { player: 'cryptoninja', highscore: 980, total_points: 5500, avg_points: 110.0, game_count: 50, status: 'closed', event: 'Spring Tournament' },
-  { player: 'neonsamurai', highscore: 750, total_points: 4200, avg_points: 84.0, game_count: 50, status: 'closed', event: 'Weekly Challenge #11' },
+const STATUSES = [
+  { id: 'active', label: 'Active' },
+  { id: 'closed', label: 'Closed' },
 ]
 
-// Dummy past seasons for global-closed
-const DUMMY_PAST_SEASONS = [
-  { key: 'season5', label: 'Season 5 (Dec 2024)' },
-  { key: 'season4', label: 'Season 4 (Nov 2024)' },
-  { key: 'season3', label: 'Season 3 (Oct 2024)' },
-  { key: 'season2', label: 'Season 2 (Sep 2024)' },
-  { key: 'season1', label: 'Season 1 (Aug 2024)' },
-]
-
-// Dummy active events
-const DUMMY_ACTIVE_EVENTS_LIST = [
-  { key: 'summer-championship', label: 'Summer Championship' },
-  { key: 'weekly-12', label: 'Weekly Challenge #12' },
-]
-
-// Dummy closed events
-const DUMMY_CLOSED_EVENTS_LIST = [
-  { key: 'spring-tournament', label: 'Spring Tournament' },
-  { key: 'weekly-11', label: 'Weekly Challenge #11' },
-  { key: 'weekly-10', label: 'Weekly Challenge #10' },
-  { key: 'winter-cup', label: 'Winter Cup 2024' },
-  { key: 'weekly-9', label: 'Weekly Challenge #9' },
-  { key: 'new-year-bash', label: 'New Year Bash' },
-]
-
-const LEADERBOARD_FIELD_MAP = {
-  player: 'player',
-  highscore: 'highscore',
-  total: 'total_points',
-  avg: 'avg_points',
-  games: 'game_count',
+const SCOPES = {
+  global: {
+    active: [
+      { key: 'season', label: 'Current Season' },
+      { key: 'all', label: 'All Time' },
+    ],
+    closed: DUMMY_PAST_SEASONS,
+  },
+  events: { active: DUMMY_ACTIVE_EVENTS_LIST, closed: DUMMY_CLOSED_EVENTS_LIST },
 }
 
-const baseButtonStyle = (active = false) => ({
-  backgroundColor: active ? 'var(--color-primary-darker)' : 'transparent',
-  color: active ? 'black' : 'var(--color-primary-lighter)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.05em',
-  fontSize: 'var(--font-size-base)',
-  padding: '0.5em 1em',
-  cursor: 'pointer',
-  border: '1px solid var(--color-primary-darkest)',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-  textAlign: 'left',
-  whiteSpace: 'nowrap',
-})
+const COLUMNS = [
+  { key: 'player', label: 'Name' },
+  { key: 'highscore', label: 'Highscore' },
+  { key: 'total_points', label: 'Total' },
+  { key: 'avg_points', label: 'Average', digits: 1 },
+  { key: 'game_count', label: 'Games' },
+]
 
-export default function YugiGameLobby({ gameTypeId, gameDescription, onStartGame }) {
-  const { user, aioha } = useAioha()
-  const [leaderboardTab, setLeaderboardTab] = useState('global') // 'global' or 'events'
-  const [leaderboardScope, setLeaderboardScope] = useState('season') // For global-active: 'season' or 'all'
-  const [selectedPastSeason, setSelectedPastSeason] = useState('season5') // For global-closed
-  const [selectedEvent, setSelectedEvent] = useState('') // For events tab
-  const [statusFilter, setStatusFilter] = useState('active') // 'active' or 'closed'
-  const [showFilterRow, setShowFilterRow] = useState(false)
-  const [sortKey, setSortKey] = useState(() => getCookie('yugiLeaderboardSortKey') || 'highscore')
-  const [sortDirection, setSortDirection] = useState(() => getCookie('yugiLeaderboardSortDir') || 'desc')
-  const [mobileTab, setMobileTab] = useState('game') // 'game' or 'leaderboard'
-  const [selectedGameMode, setSelectedGameMode] = useState('global-season') // 'global-season' or event key
-  const [isInsertingCoin, setIsInsertingCoin] = useState(false)
-  const isMobile = useIsMobile()
+const right = { textAlign: 'right' }
 
-  const normalizedUser = useMemo(() => {
-    if (!user) return 'unknown'
-    return user.startsWith('hive:') ? user.slice(5) : user
-  }, [user])
+const formatNumber = (value, digits = 0) =>
+  value.toLocaleString(undefined, { minimumFractionDigits: digits, maximumFractionDigits: digits })
 
-  const handleInsertCoin = async () => {
-    if (isInsertingCoin) return
+const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
 
-    setIsInsertingCoin(true)
+function readSort() {
+  const key = getCookie('yugiLeaderboardSortKey')
+  return {
+    key: COLUMNS.some((column) => column.key === key) ? key : 'highscore',
+    direction: getCookie('yugiLeaderboardSortDir') === 'asc' ? 'asc' : 'desc',
+  }
+}
 
-    try {
-      // Placeholder transaction - deduct a token and start game
-      const ops = [
-        [
-          'custom_json',
-          {
-            required_auths: [],
-            required_posting_auths: [normalizedUser],
-            id: 'vsc.tx',
-            json: JSON.stringify({
-              action: 'insert_coin',
-              contract: 'vsc1PLACEHOLDER_GAMES2',
-              game_type: gameTypeId,
-              game_mode: selectedGameMode,
-            }),
-          },
-        ],
-      ]
+function Leaderboard() {
+  const [board, setBoard] = useState('global')
+  const [status, setStatus] = useState('active')
+  const [scope, setScope] = useState('')
+  const [sort, setSort] = useState(readSort)
 
-      console.log('Sending insert coin transaction:', ops)
+  const scopes = SCOPES[board][status]
+  const shownScope = scopes.some((option) => option.key === scope) ? scope : scopes[0].key
 
-      const result = await aioha.signAndBroadcastTx(ops, KeyTypes.Posting)
+  const rows = useMemo(() => {
+    const source = board === 'events' ? DUMMY_EVENTS : DUMMY_LEADERBOARD
+    const sign = sort.direction === 'asc' ? 1 : -1
+    return source
+      .filter((row) => row.status === status)
+      .sort((a, b) => sign * compare(a[sort.key], b[sort.key]))
+  }, [board, status, sort])
 
-      console.log('Transaction result:', result)
-
-      if (result?.success) {
-        // Transaction successful - start the game
-        onStartGame()
-      } else {
-        console.error('Transaction failed:', result?.error)
-        alert(`Transaction failed: ${result?.error || 'Unknown error'}`)
-      }
-    } catch (error) {
-      console.error('Error inserting coin:', error)
-      alert(`Error: ${error.message || 'Unknown error'}`)
-    } finally {
-      setIsInsertingCoin(false)
-    }
+  const sortBy = (key) => {
+    const direction = sort.key === key && sort.direction === 'desc' ? 'asc' : 'desc'
+    setSort({ key, direction })
+    setCookie('yugiLeaderboardSortKey', key, 30)
+    setCookie('yugiLeaderboardSortDir', direction, 30)
   }
 
-  // Game mode options for dropdown (with prize pools)
-  const gameModeOptions = [
-    { key: 'global-season', label: 'Global Season (12.5 HIVE)' },
-    { key: 'summer-championship', label: 'Summer Championship (25.0 HIVE)' },
-    { key: 'weekly-12', label: 'Weekly Challenge #12 (5.0 HIVE)' },
-  ]
-
-  // Get the scope options based on current tab and filter
-  const getScopeOptions = () => {
-    if (leaderboardTab === 'global') {
-      if (statusFilter === 'active') {
-        return [
-          { key: 'season', label: 'Current Season' },
-          { key: 'all', label: 'All Time' },
-        ]
-      } else {
-        // closed - show past seasons
-        return DUMMY_PAST_SEASONS
-      }
-    } else {
-      // events tab
-      if (statusFilter === 'active') {
-        return DUMMY_ACTIVE_EVENTS_LIST
-      } else {
-        return DUMMY_CLOSED_EVENTS_LIST
-      }
-    }
-  }
-
-  const scopeOptions = getScopeOptions()
-
-  // Get the current selected scope value
-  const getCurrentScopeValue = () => {
-    if (leaderboardTab === 'global') {
-      if (statusFilter === 'active') {
-        return leaderboardScope
-      } else {
-        return selectedPastSeason
-      }
-    } else {
-      return selectedEvent || (scopeOptions[0]?.key || '')
-    }
-  }
-
-  const currentScopeValue = getCurrentScopeValue()
-
-  // Handle scope selection change
-  const handleScopeChange = (key) => {
-    if (leaderboardTab === 'global') {
-      if (statusFilter === 'active') {
-        setLeaderboardScope(key)
-      } else {
-        setSelectedPastSeason(key)
-      }
-    } else {
-      setSelectedEvent(key)
-    }
-  }
-
-  const handleSortChange = (nextKey) => {
-    if (!LEADERBOARD_FIELD_MAP[nextKey]) return
-    if (sortKey === nextKey) {
-      const newDir = sortDirection === 'desc' ? 'asc' : 'desc'
-      setSortDirection(newDir)
-      setCookie('yugiLeaderboardSortDir', newDir, 30)
-    } else {
-      setSortKey(nextKey)
-      setSortDirection('desc')
-      setCookie('yugiLeaderboardSortKey', nextKey, 30)
-      setCookie('yugiLeaderboardSortDir', 'desc', 30)
-    }
-  }
-
-  const sortedRows = useMemo(() => {
-    const field = LEADERBOARD_FIELD_MAP[sortKey] || 'total_points'
-    const dataSource = leaderboardTab === 'events' ? DUMMY_EVENTS : DUMMY_LEADERBOARD
-    // Filter by status
-    const filtered = dataSource.filter((row) => row.status === statusFilter)
-    // Sort
-    const sorted = [...filtered]
-    sorted.sort((a, b) => {
-      const aVal = a[field]
-      const bVal = b[field]
-      if (aVal < bVal) return sortDirection === 'asc' ? -1 : 1
-      if (aVal > bVal) return sortDirection === 'asc' ? 1 : -1
-      return 0
-    })
-    return sorted
-  }, [sortKey, sortDirection, leaderboardTab, statusFilter])
-
-  const formatNumber = (value) => {
-    if (value === null || value === undefined) return '–'
-    const num = Number(value)
-    if (Number.isNaN(num)) return '–'
-    return num.toLocaleString()
-  }
-
-  const formatAvg = (value) => {
-    if (value === null || value === undefined) return '–'
-    const num = Number(value)
-    if (Number.isNaN(num)) return '–'
-    return num.toFixed(1)
-  }
-
-  const columnHeaders = [
-    { key: 'player', label: 'Name', sortable: true, sortKey: 'player' },
-    { key: 'highscore', label: 'Highscore', sortable: true, sortKey: 'highscore' },
-    { key: 'total_points', label: 'Total Points', sortable: true, sortKey: 'total' },
-    { key: 'avg_points', label: 'Avg. Points', sortable: true, sortKey: 'avg' },
-    { key: 'game_count', label: 'Game Count', sortable: true, sortKey: 'games' },
-  ]
-
-  // Game section content (Play button + game mode dropdown)
-  const gameSection = (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '20px',
-        padding: '10px 0',
-        flex: isMobile ? 1 : undefined,
-      }}
-    >
-      {/* Insert Coin button row with dropdown */}
-      <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flex: '1 1 300px', minWidth: isMobile ? '100px' : '200px' }}>
-        <NeonButtonSimple
-          onClick={handleInsertCoin}
-          disabled={isInsertingCoin}
-          style={{
-            padding: isMobile ? '12px 1rem' : '12px 1rem',
-            height: isMobile ? 'auto' : '60px',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            lineHeight: 1.2,
-          }}
-        >
-          {isInsertingCoin ? 'Inserting...' : (isMobile ? <FontAwesomeIcon icon={faCoins} /> : <>Insert Coin<br />and Play</>)}
-        </NeonButtonSimple>
-        <NeonListDropdown
-          options={gameModeOptions.map((opt) => ({ value: opt.key, label: opt.label }))}
-          value={selectedGameMode}
-          onChange={setSelectedGameMode}
-          placeholder="Season / Event"
-          style={{ flex: 1 }}
+  return (
+    <section className="col gap-3">
+      <div className="filter-bar">
+        <Tabs small tabs={BOARDS} activeTab={board} onChange={setBoard} />
+        <Tabs small tabs={STATUSES} activeTab={status} onChange={setStatus} />
+        <Dropdown
+          compact
+          options={scopes.map(({ key, label }) => ({ value: key, label }))}
+          value={shownScope}
+          onChange={setScope}
         />
       </div>
-    </div>
+      <DataTable
+        headers={COLUMNS.map(({ key, label }) => ({
+          label: (
+            <SortButton label={label} direction={sort.key === key ? sort.direction : null} onClick={() => sortBy(key)} />
+          ),
+          style: key === 'player' ? undefined : right,
+        }))}
+        rows={rows.map((row) => ({
+          key: row.player,
+          cells: COLUMNS.map(({ key, digits }) =>
+            key === 'player' ? row.player : { content: formatNumber(row[key], digits), style: right },
+          ),
+        }))}
+      />
+    </section>
   )
+}
 
-  // Leaderboard section content
-  const leaderboardSection = (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {/* Global / Events tabs */}
-      {!isMobile && (
-        <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
-          {[
-            { key: 'global', label: 'Global' },
-            { key: 'events', label: 'Events' },
-          ].map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              className="tabs-button"
-              style={{
-                flex: '0 0 auto',
-                padding: '6px 12px',
-                border: '1px solid var(--color-primary-darkest)',
-                background: leaderboardTab === key ? 'var(--color-primary-darker)' : 'transparent',
-                color: leaderboardTab === key ? 'black' : 'var(--color-primary-lightest)',
-                cursor: 'pointer',
-                fontSize: 'var(--font-size-base)',
-                letterSpacing: '0.04em',
-              }}
-              onClick={() => setLeaderboardTab(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+/** Shown before a Goraku game: insert a coin, pick the season or event, see the scores. */
+export default function YugiGameLobby({ gameTypeId, onStartGame }) {
+  const { user, aioha } = useAioha()
+  const [mode, setMode] = useState(DUMMY_GAME_MODES[0].value)
+  const { call, busy, error, needsApproval } = useGorakuAction(aioha, user)
 
-      {/* Filter row with funnel icon */}
-      <div style={{ display: 'flex', gap: '6px', marginBottom: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-        <button
-          onClick={() => setShowFilterRow(!showFilterRow)}
-          style={baseButtonStyle(showFilterRow)}
-          title="Toggle filters"
-        >
-          <FontAwesomeIcon icon={showFilterRow ? faChevronLeft : faFilter} style={{ fontSize: '0.9rem' }} />
-        </button>
-        {showFilterRow && (
-          <>
-            {['active', 'closed'].map((tab) => (
-              <button
-                key={`status-${tab}`}
-                onClick={() => setStatusFilter(tab)}
-                style={baseButtonStyle(statusFilter === tab)}
-              >
-                {tab === 'active' ? 'Active' : 'Closed'}
-              </button>
-            ))}
-          </>
-        )}
-        {/* Dynamic scope buttons based on tab and filter - horizontal scroll */}
-        <div
-          className="neon-scroll"
-          style={{
-            display: 'flex',
-            gap: '6px',
-            marginLeft: 'auto',
-            overflowX: 'auto',
-            overflowY: 'hidden',
-            flexShrink: 1,
-            minWidth: 0,
-            maxWidth: '100%',
-            paddingBottom: '14px',
-          }}
-        >
-          {scopeOptions.map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              className="tabs-button"
-              style={{
-                flex: '0 0 auto',
-                padding: '6px 12px',
-                border: '1px solid var(--color-primary-darkest)',
-                background: currentScopeValue === key ? 'var(--color-primary-darker)' : 'transparent',
-                color: currentScopeValue === key ? 'black' : 'var(--color-primary-lightest)',
-                cursor: 'pointer',
-                fontSize: 'var(--font-size-base)',
-                letterSpacing: '0.04em',
-                whiteSpace: 'nowrap',
-              }}
-              onClick={() => handleScopeChange(key)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
+  const insertCoin = () => call('insert_coin', { game_type: gameTypeId, game_mode: mode }, () => onStartGame())
 
-      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column' }}>
-        <div class="game-selection-table" style={{ flex: 1, display: 'flex', flexDirection: 'column', maxHeight: 'none' }}>
-          <div class="game-table-wrapper" style={{ flex: 1 }}>
-            <table style={{ width: '100%', tableLayout: 'auto', minWidth: '400px' }}>
-              <thead style={{ background: 'var(--color-primary-darkest)' }}>
-                <tr>
-                  {columnHeaders.map((col) => {
-                    const isActiveSort = col.sortable && sortKey === col.sortKey
-                    const arrow = isActiveSort ? (sortDirection === 'desc' ? '▼' : '▲') : ''
-                    return (
-                      <th
-                        key={col.key}
-                        style={{
-                          textAlign: col.key === 'player' ? 'left' : 'right',
-                          padding: '4px 6px',
-                          cursor: col.sortable ? 'pointer' : 'default',
-                          color: isActiveSort ? 'var(--color-primary-lightest)' : 'var(--color-primary-lighter)',
-                          whiteSpace: 'nowrap',
-                          fontSize: isMobile ? '0.95rem' : undefined,
-                        }}
-                        onClick={() => col.sortable && handleSortChange(col.sortKey)}
-                      >
-                        {col.label} {arrow}
-                      </th>
-                    )
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {sortedRows.map((row) => (
-                  <tr key={row.player}>
-                    <td style={{ padding: '4px 6px', textAlign: 'left' }}>{row.player}</td>
-                    <td style={{ padding: '4px 6px', textAlign: 'right' }}>{formatNumber(row.highscore)}</td>
-                    <td style={{ padding: '4px 6px', textAlign: 'right' }}>{formatNumber(row.total_points)}</td>
-                    <td style={{ padding: '4px 6px', textAlign: 'right' }}>{formatAvg(row.avg_points)}</td>
-                    <td style={{ padding: '4px 6px', textAlign: 'right' }}>{formatNumber(row.game_count)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  )
-
-  // Mobile layout with tabs
-  if (isMobile) {
-    return (
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', height: '100%' }}>
-        {/* Mobile tabs: Game / Global / Events */}
-        <div style={{ display: 'flex', gap: '6px', marginBottom: '12px' }}>
-          {[
-            { key: 'game', label: 'Game' },
-            { key: 'global', label: 'Global' },
-            { key: 'events', label: 'Events' },
-          ].map(({ key, label }) => (
-            <button
-              key={key}
-              type="button"
-              className="tabs-button"
-              style={{
-                flex: 1,
-                padding: '10px 12px',
-                border: '1px solid var(--color-primary-darkest)',
-                background: (key === 'game' ? mobileTab === 'game' : (mobileTab === 'leaderboard' && leaderboardTab === key)) ? 'var(--color-primary-darker)' : 'transparent',
-                color: (key === 'game' ? mobileTab === 'game' : (mobileTab === 'leaderboard' && leaderboardTab === key)) ? 'black' : 'var(--color-primary-lightest)',
-                cursor: 'pointer',
-                fontSize: 'var(--font-size-base)',
-                letterSpacing: '0.04em',
-              }}
-              onClick={() => {
-                if (key === 'game') {
-                  setMobileTab('game')
-                } else {
-                  setMobileTab('leaderboard')
-                  setLeaderboardTab(key)
-                }
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        {/* Tab content */}
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-          {mobileTab === 'game' ? gameSection : leaderboardSection}
-        </div>
-      </div>
-    )
-  }
-
-  // Desktop layout - show both sections
   return (
-    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '16px', height: '100%' }}>
-      {gameSection}
-      {leaderboardSection}
+    <div className="lobby">
+      <div className="lobby__start">
+        <Dropdown options={DUMMY_GAME_MODES} value={mode} onChange={setMode} placeholder="Season / Event" />
+        <Button variant="primary" onClick={insertCoin} disabled={busy}>
+          <FontAwesomeIcon icon={faCoins} /> {busy ? 'Inserting...' : 'Insert Coin'}
+        </Button>
+      </div>
+      <BroadcastStatus error={error} needsApproval={needsApproval} />
+      <Leaderboard />
     </div>
   )
 }

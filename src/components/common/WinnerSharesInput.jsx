@@ -2,7 +2,8 @@ import { useState, useEffect } from 'preact/hooks'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus, faXmark } from '@fortawesome/free-solid-svg-icons'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
-// import NeonSwitch from './NeonSwitch.jsx' // Commented out - not needed in percentage-only mode
+import Button from '../ui/Button.jsx'
+// import Switch from '../ui/Switch.jsx' // Commented out - not needed in percentage-only mode
 
 /**
  * Winner shares input component for prize distribution
@@ -54,13 +55,6 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
       onChange(updated)
     }
   }, [winnerCount])
-
-  const baseInputStyle = {
-    background: 'transparent',
-    border: '1px solid var(--color-primary-darkest)',
-    color: 'var(--color-primary-lighter)',
-    padding: '6px 8px',
-  }
 
   const formatAmount = (value) => {
     const num = parseFloat(value)
@@ -145,37 +139,14 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
     return (
       <div
         key={`group-${groupIndex}`}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          padding: '8px',
-          border: '1px solid var(--color-primary-darkest)',
-          background: 'rgba(0, 255, 255, 0.03)',
-        }}
+        className="col gap-2 p-2 line raise-soft"
       >
         {/* Asset header: Asset dropdown, Remove button (Mode switch removed - always percentage) */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+        <div className="flex items-center gap-2 wrap">
           <select
-            className="vsc-input"
+            className="input input--select"
             value={asset}
             onChange={(e) => updateAssetGroup(groupIndex, { asset: e.target.value })}
-            style={{
-              ...baseInputStyle,
-              width: '90px',
-              cursor: 'pointer',
-              appearance: 'none',
-              backgroundColor: 'black',
-              padding: '0 20px 0 8px',
-              backgroundImage:
-                'linear-gradient(45deg, transparent 50%, var(--color-primary-lighter) 50%), linear-gradient(135deg, var(--color-primary-lighter) 50%, transparent 50%)',
-              backgroundPosition:
-                'calc(100% - 12px) center, calc(100% - 7px) center',
-              backgroundSize: '5px 5px, 5px 5px',
-              backgroundRepeat: 'no-repeat',
-              color: 'var(--color-primary-lighter)',
-              border: '1px solid var(--color-primary-darkest)',
-            }}
           >
             <option value="hive" disabled={usedAssets.includes('hive')}>{assetSymbols.HIVE}</option>
             <option value="hbd" disabled={usedAssets.includes('hbd')}>{assetSymbols.HBD}</option>
@@ -183,7 +154,7 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
 
           {/* Commented out - always use percentage mode */}
           {/* <div style={{ minWidth: '140px' }}>
-            <NeonSwitch
+            <Switch
               name={isFixed ? 'Fixed' : 'Percentage'}
               checked={isFixed}
               onChange={(val) => updateAssetGroup(groupIndex, { isFixed: val })}
@@ -193,43 +164,24 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
 
           <button
             onClick={() => removeAssetGroup(groupIndex)}
-            style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--color-primary-lighter)',
-              cursor: 'pointer',
-              padding: '4px 8px',
-              opacity: 0.7,
-              marginLeft: 'auto',
-            }}
+            className="pointer dim ml-auto" style={{ padding: '4px 8px' }}
             title="Remove asset group"
           >
-            <FontAwesomeIcon icon={faXmark} style={
-                    {fontSize:'0.9rem'}}/>
+            <FontAwesomeIcon icon={faXmark}/>
           </button>
         </div>
 
         {/* Amounts list */}
         <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '6px',
-            paddingLeft: '12px',
-            borderLeft: '2px solid var(--color-primary-darkest)',
-          }}
+          className="col gap-1" style={{ paddingLeft: '12px', borderLeft: '2px solid var(--line)' }}
         >
           {amounts.map((amount, amountIndex) => (
             <div
               key={`amount-${groupIndex}-${amountIndex}`}
-              style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+              className="flex items-center gap-2"
             >
               <span
-                style={{
-                  color: 'var(--color-primary-lighter)',
-                  fontSize: 'var(--font-size-base)',
-                  minWidth: '60px',
-                }}
+                className="text" style={{ minWidth: '60px' }}
               >
                 Winner {amountIndex + 1}:
               </span>
@@ -240,12 +192,9 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
                 onBlur={(e) => handleAmountBlur(groupIndex, amountIndex, e.target.value)}
                 placeholder="0.0"
                 step="0.1"
-                style={{
-                  ...baseInputStyle,
-                  width: '100px',
-                }}
+                style={{ width: '100px' }}
               />
-              <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+              <span className="text">
                 %
               </span>
             </div>
@@ -254,12 +203,12 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
 
         {/* Summary for this group */}
         {!isFixed && amounts.length > 0 && (
-          <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lighter)', opacity: 0.8 }}>
+          <div className="dim">
             {(() => {
               const total = amounts.reduce((sum, amt) => sum + (parseFloat(amt) || 0), 0)
               const isValid = Math.abs(total - 100) < 0.1
               return (
-                <span style={{ color: isValid ? 'var(--color-primary-lighter)' : 'var(--color-warning)' }}>
+                <span style={{ color: isValid ? 'var(--text)' : 'var(--warn)' }}>
                   {isValid ? '✓' : '⚠'} Total: {total.toFixed(1)}% {!isValid && '(should be 100%)'}
                 </span>
               )
@@ -271,23 +220,10 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-        width: '100%',
-      }}
-    >
+    <div className="col gap-2 w-full">
       {/* Existing asset groups */}
       {assetGroups.length === 0 ? (
-        <span
-          style={{
-            color: 'var(--color-primary-lighter)',
-            opacity: 0.8,
-            fontSize: 'var(--font-size-base)',
-          }}
-        >
+        <span className="dim">
           No asset distributions defined. Add asset groups below or leave empty for equal distribution.
         </span>
       ) : (
@@ -307,37 +243,13 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
 
         return (
           <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              padding: '8px',
-              border: '1px dashed var(--color-primary-darkest)',
-              flexWrap: 'wrap',
-              opacity: canAddGroup ? 1 : 0.5,
-            }}
+            className="flex items-center gap-2 p-2 wrap" style={{ border: '1px dashed var(--line)', opacity: canAddGroup ? 1 : 0.5 }}
           >
             <select
-              className="vsc-input"
+              className="input input--select"
               value={newGroup.asset}
               onChange={(e) => setNewGroup((prev) => ({ ...prev, asset: e.target.value }))}
               disabled={!canAddGroup}
-              style={{
-                ...baseInputStyle,
-                width: '90px',
-                cursor: canAddGroup ? 'pointer' : 'not-allowed',
-                appearance: 'none',
-                backgroundColor: 'black',
-                padding: '0 20px 0 8px',
-                backgroundImage:
-                  'linear-gradient(45deg, transparent 50%, var(--color-primary-lighter) 50%), linear-gradient(135deg, var(--color-primary-lighter) 50%, transparent 50%)',
-                backgroundPosition:
-                  'calc(100% - 12px) center, calc(100% - 7px) center',
-                backgroundSize: '5px 5px, 5px 5px',
-                backgroundRepeat: 'no-repeat',
-                color: 'var(--color-primary-lighter)',
-                border: '1px solid var(--color-primary-darkest)',
-              }}
             >
               <option value="hive" disabled={usedAssets.includes('hive')}>{assetSymbols.HIVE}</option>
               <option value="hbd" disabled={usedAssets.includes('hbd')}>{assetSymbols.HBD}</option>
@@ -345,7 +257,7 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
 
             {/* Commented out - always use percentage mode */}
             {/* <div style={{ minWidth: '140px' }}>
-              <NeonSwitch
+              <Switch
                 name={newGroup.isFixed ? 'Fixed' : 'Percentage'}
                 checked={newGroup.isFixed}
                 onChange={(val) => setNewGroup((prev) => ({ ...prev, isFixed: val }))}
@@ -353,27 +265,12 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
               />
             </div> */}
 
-            <button
-              type="button"
-              onClick={(e) => addAssetGroup(e)}
-              disabled={!canAddGroup}
-              style={{
-                background: 'transparent',
-                border: '1px solid var(--color-primary-darker)',
-                color: canAddGroup ? 'var(--color-primary)' : 'gray',
-                cursor: canAddGroup ? 'pointer' : 'not-allowed',
-                padding: '6px 10px',
-                fontSize: 'var(--font-size-base)',
-                marginLeft: 'auto',
-              }}
-              title={canAddGroup ? 'Add asset group' : 'All assets already added'}
-            >
-              <FontAwesomeIcon icon={faPlus} style={
-                    {fontSize:'0.9rem'}}/> Add Asset Group
-            </button>
+            <Button small onClick={(e) => addAssetGroup(e)} disabled={!canAddGroup} title={canAddGroup ? 'Add asset group' : 'All assets already added'} className="ml-auto">
+              <FontAwesomeIcon icon={faPlus}/> Add Asset Group
+            </Button>
 
             {!canAddGroup && (
-              <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.7, fontSize: 'var(--font-size-base)' }}>
+              <span className="dim">
                 All assets ({assetSymbols.HIVE} & {assetSymbols.HBD}) already added
               </span>
             )}
@@ -384,13 +281,7 @@ export default function WinnerSharesInput({ assetGroups = [], onChange, winnerCo
       {/* Validation warning */}
       {winnerCount > 0 && assetGroups.some(g => g.amounts.length !== winnerCount) && (
         <div
-          style={{
-            fontSize: 'var(--font-size-base)',
-            color: 'var(--color-warning)',
-            padding: '6px',
-            border: '1px solid var(--color-warning)',
-            background: 'rgba(255, 165, 0, 0.1)',
-          }}
+          className="warn p-1" style={{ border: '1px solid var(--warn)', background: 'var(--warn-soft)' }}
         >
           ⚠ Some asset groups have {assetGroups.find(g => g.amounts.length !== winnerCount)?.amounts.length || 0} winner slots, but winner count is {winnerCount}. They should match.
         </div>

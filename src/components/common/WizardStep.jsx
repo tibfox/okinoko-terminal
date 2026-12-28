@@ -1,103 +1,66 @@
 import { getAssetSymbolsFromCookie } from '../terminal/providers/NetworkTypeProvider.jsx'
+import Notice from '../ui/Notice.jsx'
 
-/**
- * Renders the fields for a single wizard step
- */
-export default function WizardStep({
-  step,
-  parameters = [],
-  params = {},
-  renderField,
-  isReviewStep = false,
-  showValidationErrors = false,
-  renderHeader,
-  isMobile = false,
-}) {
+const REVIEW_LABELS = {
+  options: 'Answers',
+  payoutInstructions: 'Treasury Payouts',
+  payouts: 'Treasury Payouts',
+  icc: 'Inter-Contract Call',
+}
+
+const isTrue = (value) => value === true || value === 'true'
+const isEmpty = (value) => value === undefined || value === null || value === ''
+
+const assetLabel = (asset) => {
+  const symbols = getAssetSymbolsFromCookie()
+  const key = asset.toLowerCase()
+  if (key === 'hbd_savings' || key === 'tbd_savings') return symbols.sHBD
+  if (key === 'hbd' || key === 'tbd') return symbols.HBD
+  if (key === 'hive') return symbols.HIVE
+  return asset.toUpperCase()
+}
+
+/** One wizard page: its fields, or a summary of everything on the last page. */
+export default function WizardStep({ step, parameters = [], params = {}, renderField, renderHeader, isReviewStep = false }) {
   if (!step) return null
+  if (isReviewStep) return <Review step={step} parameters={parameters} params={params} />
 
-  // Review step shows a summary of all values
-  if (isReviewStep) {
-    // Check if poll mode is active
-    const isPollMode = params['Poll Mode'] === true || params['Poll Mode'] === 'true' ||
-      params['forcePoll'] === true || params['forcePoll'] === 'true'
-
-    return (
-      <div className="wizard-step wizard-step--review">
-        <div className="wizard-step__header">
-          <h3>{step.title}</h3>
-          {step.description && !isMobile && <p>{step.description}</p>}
-        </div>
-        <div className="wizard-step__content wizard-step__review-content neon-scroll">
-          {parameters.length === 0 ? (
-            <p style={{ opacity: 0.7 }}>No settings to review.</p>
-          ) : (
-            <div className="wizard-review-grid">
-              {parameters.map((param) => {
-                const value = params[param.name] ?? params[param.payloadName]
-                const displayValue = formatReviewValue(param, value, params)
-
-                // Skip empty optional fields, but always show options in poll mode
-                const isOptionsField = param.payloadName === 'options'
-                if (!param.mandatory && (value === undefined || value === null || value === '')) {
-                  // Show options field in poll mode even if empty (shows default)
-                  if (!(isOptionsField && isPollMode)) {
-                    return null
-                  }
-                }
-
-                // Use friendly labels for specific fields
-                let displayLabel = param.name
-                if (param.payloadName === 'options') displayLabel = 'Answers'
-                if (param.payloadName === 'payoutInstructions' || param.payloadName === 'payouts') displayLabel = 'Treasury Payouts'
-                if (param.payloadName === 'icc') displayLabel = 'Inter-Contract Call'
-
-                return (
-                  <div
-                    key={param.name}
-                    className="wizard-review-item"
-                    style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}
-                  >
-                    <span className="wizard-review-item__label">{displayLabel}</span>
-                    <span className="wizard-review-item__value">{displayValue}</span>
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </div>
-      </div>
-    )
-  }
-
-  // Regular step with form fields (possibly disabled)
   return (
-    <div className={`wizard-step ${step.disabled ? 'wizard-step--disabled' : ''}`}>
-      {step.disabled && step.disabledMessage && (
-        <div className="wizard-step__disabled-message">
-          {step.disabledMessage}
-        </div>
-      )}
-      {step.description && !step.disabled && !isMobile && (
-        <p className="wizard-step__description">{step.description}</p>
-      )}
-      {renderHeader && !step.disabled && (
-        <div className="wizard-step__header-content">
-          {renderHeader(step)}
-        </div>
-      )}
-      <div
-        className={`wizard-step__content neon-scroll ${step.disabled ? 'wizard-step__content--disabled' : ''}`}
-      >
-        {parameters.length === 0 ? (
-          <p style={{ opacity: 0.7 }}>No fields for this step.</p>
-        ) : (
-          parameters.map((param) => (
-            <div key={param.name} className="wizard-step__field">
-              {renderField?.(param)}
-            </div>
-          ))
-        )}
+    <>
+      {step.disabled && step.disabledMessage && <Notice tone="warn">{step.disabledMessage}</Notice>}
+      {step.description && !step.disabled && <p className="dim m-0">{step.description}</p>}
+      {!step.disabled && renderHeader?.(step)}
+      <div className="wizard__content" inert={step.disabled || undefined}>
+        {parameters.length === 0 && <p className="dim">No fields for this step.</p>}
+        {parameters.map((param) => (
+          <div key={param.name}>{renderField?.(param)}</div>
+        ))}
       </div>
+    </>
+  )
+}
+
+function Review({ step, parameters, params }) {
+  const isPoll = isTrue(params['Poll Mode']) || isTrue(params.forcePoll)
+  const valueOf = (param) => params[param.name] ?? params[param.payloadName]
+
+  // Optional fields left empty are not worth a line. A poll's answers are: empty means yes/no.
+  const shown = parameters.filter(
+    (param) => param.mandatory || !isEmpty(valueOf(param)) || (param.payloadName === 'options' && isPoll),
+  )
+
+  return (
+    <div className="wizard__content">
+      <h3>{step.title}</h3>
+      {shown.length === 0 && <p className="dim">No settings to review.</p>}
+      <dl className="wizard__review">
+        {shown.map((param) => (
+          <div key={param.name}>
+            <dt>{REVIEW_LABELS[param.payloadName] ?? param.name}</dt>
+            <dd>{formatReviewValue(param, valueOf(param), params)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   )
 }
@@ -118,29 +81,20 @@ function formatReviewValue(param, value, allParams = {}) {
         const parts = o.split('###')
         return { text: parts[0] || '', url: parts[1] || '' }
       })
-    const optionStyle = {
-      background: 'var(--color-primary-darkest)',
-      border: '1px solid var(--color-primary-darker)',
-      padding: '4px 8px',
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '2px',
-    }
     if (options.length === 0) {
       return (
-        <span style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <span style={optionStyle}>No</span>
-          <span style={optionStyle}>Yes</span>
-          <span style={{ opacity: 0.5, fontSize: 'var(--font-size-small)' }}>(default)</span>
+        <span className="col gap-1">
+          <span className="review-row">No</span>
+          <span className="review-row">Yes</span>
+          <span className="dim small">(default)</span>
         </span>
       )
     }
     return (
-      <span style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <span className="col gap-1">
         {options.map((opt, idx) => (
           <span
-            key={idx}
-            style={optionStyle}
+            key={idx} className="review-row"
           >
             <span>{opt.text}</span>
             {opt.url && (
@@ -148,12 +102,7 @@ function formatReviewValue(param, value, allParams = {}) {
                 href={opt.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{
-                  fontSize: 'var(--font-size-small)',
-                  color: 'var(--color-primary)',
-                  opacity: 0.8,
-                  textDecoration: 'none',
-                }}
+                className="small"
                 onClick={(e) => e.stopPropagation()}
               >
                 {opt.url}
@@ -168,15 +117,6 @@ function formatReviewValue(param, value, allParams = {}) {
   // Handle payout instructions field
   if (param.payloadName === 'payoutInstructions' || param.payloadName === 'payouts') {
     const strValue = String(value ?? '')
-
-    // Get display label for asset (hbd_savings -> "sHBD" or "sTBD")
-    const getAssetDisplayLabel = (asset) => {
-      const assetSymbols = getAssetSymbolsFromCookie()
-      if (asset === 'hbd_savings' || asset === 'tbd_savings') return assetSymbols.sHBD
-      if (asset === 'HBD' || asset === 'hbd' || asset === 'TBD' || asset === 'tbd') return assetSymbols.HBD
-      if (asset === 'HIVE' || asset === 'hive') return assetSymbols.HIVE
-      return asset.toUpperCase()
-    }
 
     // Parse format: hive:user:amount:asset;hive:user2:amount2:asset2
     const payouts = strValue
@@ -194,27 +134,19 @@ function formatReviewValue(param, value, allParams = {}) {
       .filter(Boolean)
 
     if (payouts.length === 0) {
-      return <span style={{ opacity: 0.5 }}>No payouts</span>
+      return <span className="dim">No payouts</span>
     }
 
-    const payoutStyle = {
-      background: 'var(--color-primary-darkest)',
-      border: '1px solid var(--color-primary)',
-      padding: '4px 8px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      gap: '12px',
-    }
 
     return (
-      <span style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <span className="col gap-1">
         {payouts.map((payout, idx) => (
-          <span key={idx} style={payoutStyle}>
-            <span style={{ color: 'var(--color-primary-lighter)' }}>
+          <span key={idx} className="review-row">
+            <span className="text">
               {payout.receiver}
             </span>
-            <span style={{ color: 'var(--color-primary)' }}>
-              {payout.amount} {getAssetDisplayLabel(payout.asset)}
+            <span className="accent">
+              {payout.amount} {assetLabel(payout.asset)}
             </span>
           </span>
         ))}
@@ -226,7 +158,7 @@ function formatReviewValue(param, value, allParams = {}) {
   if (param.type === 'icc' || param.payloadName === 'icc') {
     const strValue = String(value ?? '')
     if (!strValue) {
-      return <span style={{ opacity: 0.5 }}>No inter-contract call</span>
+      return <span className="dim">No inter-contract call</span>
     }
 
     // Parse format: vsc1abc...|swap|{"from":"HIVE","to":"HBD"}|HIVE=1.000,HBD=2.000
@@ -262,50 +194,33 @@ function formatReviewValue(param, value, allParams = {}) {
         }).filter(a => a.asset && a.amount)
       : []
 
-    // Get display label for asset (hbd_savings -> "sHBD" or "sTBD")
-    const getAssetDisplayLabel = (asset) => {
-      const assetSymbols = getAssetSymbolsFromCookie()
-      if (asset === 'hbd_savings' || asset === 'tbd_savings') return assetSymbols.sHBD
-      if (asset === 'HBD' || asset === 'hbd' || asset === 'TBD' || asset === 'tbd') return assetSymbols.HBD
-      if (asset === 'HIVE' || asset === 'hive') return assetSymbols.HIVE
-      return asset.toUpperCase()
-    }
-
-    const iccStyle = {
-      background: 'var(--color-primary-darkest)',
-      border: '1px solid var(--color-primary-darker)',
-      padding: '4px 8px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      gap: '12px',
-    }
 
     return (
-      <span style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <span className="col gap-1">
         {contract && (
-          <span style={iccStyle}>
-            <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.7 }}>Contract</span>
-            <span style={{ color: 'var(--color-primary)' }}>{contract}</span>
+          <span className="review-row">
+            <span className="dim">Contract</span>
+            <span className="accent">{contract}</span>
           </span>
         )}
         {action && (
-          <span style={iccStyle}>
-            <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.7 }}>Action</span>
-            <span style={{ color: 'var(--color-primary)' }}>{action}</span>
+          <span className="review-row">
+            <span className="dim">Action</span>
+            <span className="accent">{action}</span>
           </span>
         )}
         {jsonParams && (
-          <span style={iccStyle}>
-            <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.7 }}>Payload</span>
-            <span style={{ color: 'var(--color-primary)', wordBreak: 'break-all' }}>{jsonParams}</span>
+          <span className="review-row">
+            <span className="dim">Payload</span>
+            <span className="accent break">{jsonParams}</span>
           </span>
         )}
         {amounts.length > 0 && (
-          <span style={iccStyle}>
-            <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.7 }}>Amounts</span>
-            <span style={{ color: 'var(--color-primary)', display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '2px' }}>
+          <span className="review-row">
+            <span className="dim">Amounts</span>
+            <span className="accent col items-end gap-1">
               {amounts.map((a, i) => (
-                <span key={i}>{a.amount} {getAssetDisplayLabel(a.asset)}</span>
+                <span key={i}>{a.amount} {assetLabel(a.asset)}</span>
               ))}
             </span>
           </span>
@@ -318,7 +233,7 @@ function formatReviewValue(param, value, allParams = {}) {
   if (param.payloadName === 'meta') {
     const strValue = String(value ?? '')
     if (!strValue) {
-      return <span style={{ opacity: 0.5 }}>No meta actions</span>
+      return <span className="dim">No meta actions</span>
     }
 
     // Parse format: key=value;key2=value2
@@ -336,26 +251,18 @@ function formatReviewValue(param, value, allParams = {}) {
       })
 
     if (metaActions.length === 0) {
-      return <span style={{ opacity: 0.5 }}>No meta actions</span>
+      return <span className="dim">No meta actions</span>
     }
 
-    const metaStyle = {
-      background: 'var(--color-primary-darkest)',
-      border: '1px solid var(--color-primary)',
-      padding: '4px 8px',
-      display: 'flex',
-      justifyContent: 'space-between',
-      gap: '12px',
-    }
 
     return (
-      <span style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <span className="col gap-1">
         {metaActions.map((meta, idx) => (
-          <span key={idx} style={metaStyle}>
-            <span style={{ color: 'var(--color-primary-lighter)' }}>
+          <span key={idx} className="review-row">
+            <span className="text">
               {meta.key}
             </span>
-            <span style={{ color: 'var(--color-primary)' }}>
+            <span className="accent">
               {meta.value}
             </span>
           </span>
@@ -365,7 +272,7 @@ function formatReviewValue(param, value, allParams = {}) {
   }
 
   if (value === undefined || value === null || value === '') {
-    return <span style={{ opacity: 0.5 }}>Not set</span>
+    return <span className="dim">Not set</span>
   }
 
   // Handle vscIntent type (amount + asset)
@@ -398,7 +305,7 @@ function formatReviewValue(param, value, allParams = {}) {
 
   // Handle arrays
   if (Array.isArray(value)) {
-    return value.join(', ') || <span style={{ opacity: 0.5 }}>None</span>
+    return value.join(', ') || <span className="dim">None</span>
   }
 
   // Handle objects

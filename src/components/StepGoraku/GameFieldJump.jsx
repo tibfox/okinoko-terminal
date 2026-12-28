@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, useMemo } from 'preact/hooks'
+import { useState, useEffect, useRef, useCallback } from 'preact/hooks'
 import {
   useGameLoop,
   useKeyInput,
@@ -9,7 +9,6 @@ import {
   randomPick,
   randomInt,
   KEY_MAPS,
-  GAME_STYLES,
 } from './shared/asciiGameEngine.js'
 import GameLayout from './shared/GameLayout.jsx'
 import GameInfoPanel from './shared/GameInfoPanel.jsx'
@@ -133,7 +132,7 @@ const GAME_CONFIG = {
 export default function GameFieldJump({ onGameComplete }) {
   const [gameState, setGameState] = useState('ready') // ready, countdown, playing, lost
   // Single render trigger - increment to force re-render
-  const [renderTick, setRenderTick] = useState(0)
+  const [, setRenderTick] = useState(0)
 
   // Use refs for all frequently-updated game state to avoid re-renders
   const gameRef = useRef({
@@ -152,9 +151,6 @@ export default function GameFieldJump({ onGameComplete }) {
 
   const spawnTimerRef = useRef(null)
   const coinSpawnTimerRef = useRef(null)
-
-  // Check if on mobile device
-  const isMobile = useIsMobile()
 
   // Reset game state
   const resetGame = useCallback(() => {
@@ -391,57 +387,37 @@ export default function GameFieldJump({ onGameComplete }) {
     return renderGridFast()
   }, [])
 
-  // Mobile controls config
-  const mobileControlsConfig = useMemo(() => ({
-    showDpad: true,
-    showUp: false,
-    showDown: false,
-    showLeft: false,
-    showRight: false,
-    dpadOpacity: 0.2,
-    actionButtons: [{ label: 'JUMP', onPress: jump }],
-  }), [jump])
-
-  // Info panel wrapper that reads from ref
-  const InfoPanelWrapper = useCallback(() => {
-    const g = gameRef.current
-    return <GameInfoPanel items={[
-      { label: 'SCORE', value: g.score },
-      { label: 'COINS', value: g.coinsCollected },
-      { label: 'JUMPS', value: `${g.jumpsRemaining}/${MAX_JUMPS}` },
-    ]} />
-  }, [])
-
-  // Get overlay config for lost state
-  const getOverlayConfig = useCallback(() => {
-    if (gameState !== 'lost') return GAME_CONFIG
-    const g = gameRef.current
-    return {
-      ...GAME_CONFIG,
-      lostStats: [
-        { label: 'Score', value: `${g.score} | Coins: ${g.coinsCollected}` },
-        { label: 'Obstacles Passed', value: g.obstaclesPassed },
-      ],
-    }
-  }, [gameState])
-
-  // Dummy keysHeldRef for MobileGamepad (Jump only uses onPress)
-  const keysHeldRef = useRef({})
-
-  // MobileControls component
-  const MobileControls = useCallback(() => (
-    <MobileGamepad keysHeldRef={keysHeldRef} config={mobileControlsConfig} />
-  ), [mobileControlsConfig])
+  const game = gameRef.current
 
   return (
     <GameLayout
       gameWidth={GAME_WIDTH}
       gameHeight={GAME_HEIGHT}
       renderGame={renderGame}
-      InfoPanel={InfoPanelWrapper}
-      MobileControls={MobileControls}
       onFieldClick={jump}
-      overlayContent={<GameOverlay gameState={gameState} countdown={countdown} gameConfig={getOverlayConfig()} />}
+      info={
+        <GameInfoPanel
+          items={[
+            { label: 'SCORE', value: game.score },
+            { label: 'COINS', value: game.coinsCollected },
+            { label: 'JUMPS', value: `${game.jumpsRemaining}/${MAX_JUMPS}` },
+          ]}
+        />
+      }
+      controls={<MobileGamepad actions={[{ label: 'JUMP', onPress: jump }]} />}
+      overlay={
+        <GameOverlay
+          gameState={gameState}
+          countdown={countdown}
+          gameConfig={{
+            ...GAME_CONFIG,
+            lostStats: [
+              { label: 'Score', value: `${game.score} | Coins: ${game.coinsCollected}` },
+              { label: 'Obstacles Passed', value: game.obstaclesPassed },
+            ],
+          }}
+        />
+      }
     />
   )
 }

@@ -51,11 +51,11 @@ const attachRcLimit = (payload, rcLimit) => {
 }
 
 export default function useExecuteHandler({ contract, fn, params, disablePreview = false, onTransactionSigned }) {
-  const { openPopup, closePopup } = useContext(PopupContext)
+  const { openPopup } = useContext(PopupContext)
 
   const { aioha, user } = useAioha()
   const { runQuery } = useVscQuery()
-  const { addTransaction, state } = useContext(TransactionContext);
+  const { addTransaction } = useContext(TransactionContext);
 
   const [pending, setPending] = useState(false)
   const [waiting, setWaiting] = useState(false)
@@ -859,7 +859,6 @@ export default function useExecuteHandler({ contract, fn, params, disablePreview
           onTransactionSigned(action, txid)
         }
 
-        let vscStarted = false
         addTransaction({
           id: txid,
           status: 'pending',

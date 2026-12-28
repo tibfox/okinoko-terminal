@@ -124,7 +124,7 @@ export default function GameFieldInvaders({ onGameComplete }) {
   }, [])
 
   // Countdown hook
-  const { countdown, startCountdown, isCountingDown } = useCountdown(3, beginPlaying)
+  const { countdown, startCountdown } = useCountdown(3, beginPlaying)
 
   // Start the game (triggers countdown)
   const startGame = useCallback(() => {
@@ -348,47 +348,41 @@ export default function GameFieldInvaders({ onGameComplete }) {
     }
   }, [gameState, startGame])
 
-  // Info Panel component
-  const InfoPanel = useCallback(() => (
-    <GameInfoPanel items={[
-      { label: 'SCORE', value: score },
-      { label: 'WAVE', value: wave },
-      { label: 'TOKENS', value: 100 },
-    ]} />
-  ), [score, wave])
-
-  // Mobile Controls component
-  const MobileControls = useCallback(() => (
-    <MobileGamepad keysHeldRef={keysHeldRef} config={{
-      showUp: false,
-      showDown: false,
-      showLeft: true,
-      showRight: true,
-      actionButtons: [{ label: 'FIRE', key: 'action' }],
-    }} />
-  ), [])
-
-  // Get overlay config for lost state
-  const getOverlayConfig = useCallback(() => {
-    if (gameState !== 'lost') return GAME_CONFIG
-    return {
-      ...GAME_CONFIG,
-      lostStats: [
-        { label: 'Score', value: score },
-        { label: 'Wave', value: wave },
-      ],
-    }
-  }, [gameState, score, wave])
-
   return (
     <GameLayout
       gameWidth={GAME_WIDTH}
       gameHeight={GAME_HEIGHT}
       renderGame={renderGame}
-      InfoPanel={InfoPanel}
-      MobileControls={MobileControls}
       onFieldClick={handleClick}
-      overlayContent={<GameOverlay gameState={gameState} countdown={countdown} gameConfig={getOverlayConfig()} />}
+      info={
+        <GameInfoPanel
+          items={[
+            { label: 'SCORE', value: score },
+            { label: 'WAVE', value: wave },
+            { label: 'TOKENS', value: 100 },
+          ]}
+        />
+      }
+      controls={
+        <MobileGamepad
+          keysHeldRef={keysHeldRef}
+          dpad={{ left: true, right: true }}
+          actions={[{ label: 'FIRE', key: 'action' }]}
+        />
+      }
+      overlay={
+        <GameOverlay
+          gameState={gameState}
+          countdown={countdown}
+          gameConfig={{
+            ...GAME_CONFIG,
+            lostStats: [
+              { label: 'Score', value: score },
+              { label: 'Wave', value: wave },
+            ],
+          }}
+        />
+      }
     />
   )
 }

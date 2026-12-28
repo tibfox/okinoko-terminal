@@ -1,0 +1,123 @@
+.wizard {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  gap: 18px;
+}
+
+.wizard__main {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.wizard__steps {
+  flex: none;
+  min-width: 150px;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  list-style: none;
+}
+
+.wizard__step {
+  width: 100%;
+  min-height: 34px;
+  padding: 4px 8px;
+  display: flex;
+  gap: 8px;
+  border: 1px solid transparent;
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+.wizard__step:disabled {
+  color: var(--dim);
+}
+
+.wizard__step:hover:not(:disabled) {
+  background: var(--raise);
+}
+
+.wizard__step[aria-current='step'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.wizard__content {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.wizard__content[inert] {
+  opacity: 0.45;
+}
+
+.wizard__review {
+  margin: 0;
+}
+
+.wizard__review > div {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.wizard__review dt {
+  color: var(--dim);
+  text-transform: uppercase;
+}
+
+.wizard__review dd {
+  margin: 0;
+  color: var(--bright);
+  overflow-wrap: anywhere;
+}
+
+.review-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  background: var(--raise-soft);
+}
+
+.review-row a {
+  overflow-wrap: anywhere;
+}
+
+/* Phones and narrow panes: the steps become a row of numbers, the open one keeps its name. */
+@container pane (max-width: 480px) {
+  .wizard {
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .wizard__steps {
+    flex-direction: row;
+  }
+
+  .wizard__steps li {
+    flex: 1;
+  }
+
+  .wizard__step {
+    justify-content: center;
+    border-color: var(--line);
+    white-space: nowrap;
+  }
+
+  .wizard__step:not([aria-current]) .wizard__step-name {
+    display: none;
+  }
+}

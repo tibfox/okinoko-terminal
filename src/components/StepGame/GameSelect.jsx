@@ -1,21 +1,22 @@
 
 // GameSelect.jsx
-import { useState, useEffect, useMemo, useRef, useLayoutEffect } from 'preact/hooks'
+import { useState, useEffect, useMemo, useRef } from 'preact/hooks'
 import { useQuery } from '@urql/preact'
-import NeonButton from '../buttons/NeonButton.jsx'
-import NeonSwitch from '../common/NeonSwitch.jsx'
-import ListButton from '../buttons/ListButton.jsx'
+import Switch from '../ui/Switch.jsx'
 
-import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
+import DataTable from '../ui/DataTable.jsx'
+import Dropdown from '../ui/Dropdown.jsx'
+import Loading from '../ui/Loading.jsx'
+import Notice from '../ui/Notice.jsx'
+import SortButton from '../ui/SortButton.jsx'
+import TextField from '../ui/TextField.jsx'
 import { LOBBY_QUERY, ACTIVE_GAMES_FOR_PLAYER_QUERY } from '../../data/inarow_gql.js'
 import { useAccountBalances } from '../terminal/providers/AccountBalanceProvider.jsx'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
 import GamblingInfoIcon from '../common/GamblingInfoIcon.jsx'
-import { GAME_TYPE_IDS, typeNameFromId, deriveGameTypeId } from './gameTypes.js'
-import { Tabs } from '../common/Tabs.jsx'
+import { typeNameFromId, deriveGameTypeId } from './gameTypes.js'
+import { Tabs } from '../ui/Tabs.jsx'
 import { useLobbySubscription } from './providers/LobbySubscriptionProvider.jsx'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faPlay } from '@fortawesome/free-solid-svg-icons'
 import { getCookie, setCookie } from '../../lib/cookies.js'
 
 const ensureHiveAddress = (value) =>
@@ -28,7 +29,12 @@ const normalizeAmount = (value) => {
   return Number.isNaN(num) ? null : num / 1000
 }
 
-export default function GameSelect({ user, contract, fn, onGameSelected, params, setParams,isMobile }) {
+const readSort = (name, fallbackKey) => ({
+  key: getCookie(`${name}SortKey`) || fallbackKey,
+  dir: getCookie(`${name}SortDir`) || 'asc',
+})
+
+export default function GameSelect({ user, fn, onGameSelected, params, setParams }) {
   const assetSymbols = useAssetSymbols()
 
   const [newGames, setNewGames] = useState([])
@@ -36,13 +42,12 @@ export default function GameSelect({ user, contract, fn, onGameSelected, params,
   const [fmpActive, setPfmActive] = useState(false)
 
   // Sort state for lobby and continue tables with cookie persistence
-  const [lobbySortKey, setLobbySortKey] = useState(() => getCookie('lobbySortKey') || 'creator')
-  const [lobbySortDir, setLobbySortDir] = useState(() => getCookie('lobbySortDir') || 'asc')
-  const [continueSortKey, setContinueSortKey] = useState(() => getCookie('continueSortKey') || 'nextTurn')
-  const [continueSortDir, setContinueSortDir] = useState(() => getCookie('continueSortDir') || 'asc')
+  const [lobbySort, setLobbySort] = useState(() => readSort('lobby', 'creator'))
+  const [continueSort, setContinueSort] = useState(() => readSort('continue', 'nextTurn'))
   const normalizedUser = useMemo(() => ensureHiveAddress(user), [user])
   const gameTypeId = useMemo(() => deriveGameTypeId(fn?.name), [fn])
   const normalizedGameType = gameTypeId != null ? Number(gameTypeId) : null
+  const isMyTurn = (game) => Boolean(game.opponent && normalizedUser && game.nextTurnPlayer === normalizedUser)
   const lobbyReadyRef = useRef(false)
   const activeReadyRef = useRef(false)
   const { updateCounter } = useLobbySubscription()
@@ -268,229 +273,13 @@ export default function GameSelect({ user, contract, fn, onGameSelected, params,
     })
   }, [gameTypeId, setParams])
 
-  const formatAmount = (val) => {
-    if (val === null || val === undefined) return '-'
-    const num = typeof val === 'number' ? val : Number(val)
-    if (Number.isNaN(num) || num === 0) return '-'
-    return num.toFixed(3)
-  }
-  const formatAsset = (asset) => (asset ? String(asset).toUpperCase() : '-')
-
-  const stripHivePrefix = (username) => {
-    if (!username) return username
-    return username.startsWith('hive:') ? username.slice(5) : username
-  }
-
-  // Sort handlers for lobby and continue tables
-  const handleLobbySortChange = (nextKey) => {
-    if (lobbySortKey === nextKey) {
-      const newDir = lobbySortDir === 'desc' ? 'asc' : 'desc'
-      setLobbySortDir(newDir)
-      setCookie('lobbySortDir', newDir, 30)
-    } else {
-      setLobbySortKey(nextKey)
-      setLobbySortDir('desc')
-      setCookie('lobbySortKey', nextKey, 30)
-      setCookie('lobbySortDir', 'desc', 30)
-    }
-  }
-
-  const handleContinueSortChange = (nextKey) => {
-    if (continueSortKey === nextKey) {
-      const newDir = continueSortDir === 'desc' ? 'asc' : 'desc'
-      setContinueSortDir(newDir)
-      setCookie('continueSortDir', newDir, 30)
-    } else {
-      setContinueSortKey(nextKey)
-      setContinueSortDir('desc')
-      setCookie('continueSortKey', nextKey, 30)
-      setCookie('continueSortDir', 'desc', 30)
-    }
-  }
-
-  // Reusable Game Table Component
-  const GameTable = ({ type, games, onClick, loading, error, sortKey, sortDir, onSortChange }) => {
-    const scrollContainerRef = useRef(null)
-    const scrollPositionRef = useRef(0)
-
-    // Save scroll position on every scroll event
-    useEffect(() => {
-      const container = scrollContainerRef.current
-      if (!container) return
-
-      const handleScroll = () => {
-        scrollPositionRef.current = container.scrollTop
-      }
-
-      container.addEventListener('scroll', handleScroll, { passive: true })
-      return () => container.removeEventListener('scroll', handleScroll)
-    }, [])
-
-    // Restore scroll position after games update, using useLayoutEffect for synchronous execution
-    useLayoutEffect(() => {
-      const container = scrollContainerRef.current
-      if (container && scrollPositionRef.current > 0) {
-        container.scrollTop = scrollPositionRef.current
-      }
-    }, [games])
-
-    // Client-side sorting
-    const sortedGames = useMemo(() => {
-      if (!games || games.length === 0) return games
-
-      const sorted = [...games]
-      sorted.sort((a, b) => {
-        let aVal, bVal
-
-        switch (sortKey) {
-          case 'creator':
-            aVal = stripHivePrefix(a.creator || '').toLowerCase()
-            bVal = stripHivePrefix(b.creator || '').toLowerCase()
-            break
-          case 'nextTurn':
-            // For continue games: prioritize "my turn" first
-            const aIsMyTurn = type === 'continue' && normalizedUser && a.nextTurnPlayer === normalizedUser
-            const bIsMyTurn = type === 'continue' && normalizedUser && b.nextTurnPlayer === normalizedUser
-            if (aIsMyTurn && !bIsMyTurn) return sortDir === 'asc' ? -1 : 1
-            if (!aIsMyTurn && bIsMyTurn) return sortDir === 'asc' ? 1 : -1
-            // Otherwise sort alphabetically by next turn player
-            aVal = stripHivePrefix(a.nextTurnPlayer || '').toLowerCase()
-            bVal = stripHivePrefix(b.nextTurnPlayer || '').toLowerCase()
-            break
-          case 'opponent':
-            aVal = stripHivePrefix(a.opponent || '').toLowerCase()
-            bVal = stripHivePrefix(b.opponent || '').toLowerCase()
-            break
-          case 'bet':
-            aVal = Number(a.bet) || 0
-            bVal = Number(b.bet) || 0
-            break
-          default:
-            return 0
-        }
-
-        if (typeof aVal === 'string' && typeof bVal === 'string') {
-          if (aVal < bVal) return sortDir === 'asc' ? -1 : 1
-          if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
-        } else {
-          if (aVal < bVal) return sortDir === 'asc' ? -1 : 1
-          if (aVal > bVal) return sortDir === 'asc' ? 1 : -1
-        }
-        return 0
-      })
-      return sorted
-    }, [games, sortKey, sortDir, type, normalizedUser])
-
-    if (loading) {
-      return <p>Loading {type === 'join' ? 'lobby' : 'active'} games…</p>
-    }
-    if (error) {
-      return (
-        <p style={{ color: 'var(--color-error, #ff5c8d)' }}>
-          Failed to load {type === 'join' ? 'lobby' : 'active'} games.
-        </p>
-      )
-    }
-    if (!games?.length) {
-      return (
-        <p>
-          {type === 'join'
-            ? 'No games available to join right now.'
-            : 'No ongoing games for you yet.'}
-        </p>
-      )
-    }
-
-    const creatorHeader = type === 'join' ? 'Creator' : 'Next Turn'
-    const opponentHeader = type === 'join' ? null : 'Opponent'
-
-    const renderSortArrow = (columnKey) => {
-      if (sortKey !== columnKey) return null
-      return sortDir === 'asc' ? ' ▲' : ' ▼'
-    }
-
-    return (
-      <>
-        {/* {type == 'join'?'Join a New Game':'Continue a Game'}: */}
-        <div class="game-selection-table">
-          <div class="game-table-wrapper" ref={scrollContainerRef}>
-            <table style={{ width: '100%', tableLayout: 'auto' }}>
-              <thead>
-                <tr>
-                  <th></th>
-                  <th
-                    onClick={() => onSortChange(type === 'join' ? 'creator' : 'nextTurn')}
-                    style={{ cursor: 'pointer', userSelect: 'none' }}
-                  >
-                    {creatorHeader}{renderSortArrow(type === 'join' ? 'creator' : 'nextTurn')}
-                  </th>
-                  {type === 'continue' && (
-                    <th
-                      onClick={() => onSortChange('opponent')}
-                      style={{ cursor: 'pointer', userSelect: 'none' }}
-                    >
-                      {opponentHeader}{renderSortArrow('opponent')}
-                    </th>
-                  )}
-                  <th
-                    onClick={() => onSortChange('bet')}
-                    style={{ cursor: 'pointer', userSelect: 'none' }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      Bet
-                      <GamblingInfoIcon size={14} style={{ marginLeft: 0 }} context="game" />
-                    </span>
-                    {renderSortArrow('bet')}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-  {sortedGames.map(g => {
-    const isMyTurn = type === 'continue' && normalizedUser && g.nextTurnPlayer === normalizedUser && g.opponent
-    const betDisplay = formatAmount(g.bet)
-    const betWithAsset = betDisplay === '-' ? '-' : `${betDisplay} ${formatAsset(g.asset)}`
-
-    return (
-      <tr
-        key={g.id}
-        onClick={() => onClick(g)}
-        style={{
-          cursor: 'pointer',
-          ...(params.__gameId == g.id && { background: 'var(--color-primary-darkest)' })
-        }}
-        class="game-row"
-      >
-        <td style={{ textAlign: 'center', fontSize: 'var(--font-size-base)' }}>
-          {isMyTurn && <FontAwesomeIcon icon={faPlay} style={{ fontSize:'0.9rem',color: 'var(--color-primary-lighter)' }} />}
-        </td>
-        <td>
-          {type === 'join'
-            ? stripHivePrefix(g.creator)
-            : (!g.opponent
-                ? '-'
-                : (isMyTurn
-                    ? 'your turn'
-                    : 'opponent'))}
-        </td>
-        {type === 'continue' && (
-          <td>{g.opponent ? stripHivePrefix(g.opponent) : 'no one joined yet'}</td>
-        )}
-        <td>{betWithAsset}</td>
-      </tr>
-    )
-  })}
-</tbody>
-            </table>
-          </div>
-        </div>
-      </>
-    )
-  }
-
-
- 
-  const handleJoin = game => onGameSelected?.(game, 'g_join')
-  const handleLoad = game => onGameSelected?.(game, 'continue')
+  const saveSort = (name, setSort) => (key) =>
+    setSort((prev) => {
+      const next = { key, dir: prev.key === key && prev.dir === 'desc' ? 'asc' : 'desc' }
+      setCookie(`${name}SortKey`, next.key, 30)
+      setCookie(`${name}SortDir`, next.dir, 30)
+      return next
+    })
 
   const current = params["__gameCreateBet"] ?? { amount: '', asset: 'HIVE' }
   const fmpAmount = params["__gameCreateFmp"] ?? 0
@@ -561,238 +350,187 @@ export default function GameSelect({ user, contract, fn, onGameSelected, params,
     }
   }
 
-
-
+  const openView = (nextView) => {
+    setView(nextView)
+    if (nextView === 'create') {
+      setParams((prev) => ({
+        __gameAction: 'g_create',
+        __gameId: null,
+        __gameCreateType: gameTypeId != null ? String(gameTypeId) : prev?.__gameCreateType ?? '',
+      }))
+      onGameSelected?.(null, 'g_create')
+      return
+    }
+    setParams({ __gameAction: nextView === 'g_join' ? 'g_join' : null, __gameId: null })
+    onGameSelected?.(null, null)
+    const reload = nextView === 'g_join' ? reexecuteLobby : reexecuteActive
+    reload?.({ requestPolicy: 'network-only' })
+  }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%', paddingRight: isMobile ? '0' : '10px' }}>
+    <div className="fill">
+      <Tabs
+        tabs={[
+          { id: 'continue', label: 'Continue' },
+          { id: 'g_join', label: 'Lobby' },
+          { id: 'create', label: 'Create' },
+        ]}
+        activeTab={view}
+        onChange={openView}
+      />
 
-     
-        <div 
-         style={{ marginBottom: '15px' }}
-        >
-        <Tabs
-          tabs={[
-            { id: 'continue', label: 'Continue' },
-            { id: 'g_join', label: 'Lobby' },
-            { id: 'create', label: 'Create' },
-          ]}
-          activeTab={view}
-          onChange={(tabId) => {
-            setView(tabId)
-
-            if (tabId === 'continue') {
-              setParams((prev) => ({ __gameAction: null, __gameId: null }))
-              onGameSelected?.(null, null)
-              reexecuteActive?.({ requestPolicy: 'network-only' })
-            }
-
-            if (tabId === 'g_join') {
-              setParams((prev) => ({
-                __gameAction: 'g_join',
-                __gameId: null,
-              }))
-              onGameSelected?.(null, null)
-              reexecuteLobby?.({ requestPolicy: 'network-only' })
-            }
-
-            if (tabId === 'create') {
-              setParams((prev) => ({
-                __gameAction: 'g_create',
-                __gameId: null,
-                __gameCreateType:
-                  gameTypeId != null
-                    ? String(gameTypeId)
-                    : prev?.__gameCreateType ?? '',
-              }))
-              onGameSelected?.(null, 'g_create')
-            }
-          }}
-        />
-      </div>
-
-      {/* Create form */}
       {view === 'create' && (
-        <div style={{ marginTop: '10px' }}>
-          <FloatingLabelInput
-            label='Name (optional)'
-            type="text"
+        <div className="form scroll">
+          <TextField
+            label="Name (optional)"
             placeholder="My game"
-            value={params["__gameCreateName"]}
-            onChange={(e) =>
-              setParams((prev) => ({
-                ...prev,
-                ["__gameCreateName"]: e.target.value,
-              }))
-            }
-            style={{ marginTop: '4px' }}
+            value={params.__gameCreateName}
+            onChange={(e) => setParams((prev) => ({ ...prev, __gameCreateName: e.target.value }))}
           />
-
-          <div
-            style={{
-              display: 'flex',
-              gap: '8px',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              marginTop: '20px'
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flex: '0 0 50%' }}>
-              <FloatingLabelInput
-                type="text"
-                inputMode="decimal"
-                placeholder="Amount"
-                label="Bet (optional)"
-                value={current.amount}
-                onChange={onAmountChange}
-                onBlur={onAmountBlur}
-                style={{
-                  flex: 1,
-                  borderColor: exceeds ? 'red' : 'var(--color-primary-lighter)',
-                  boxShadow: exceeds ? '0 0 8px red' : 'none',
-                }}
-              />
-              <GamblingInfoIcon size={16} style={{ marginLeft: 0 }} context="game" />
-            </div>
-
-            <select
-              className="vsc-input"
+          <div className="flex wrap items-center gap-2">
+            <TextField
+              className="grow"
+              inputMode="decimal"
+              placeholder="0.000"
+              label="Bet (optional)"
+              value={current.amount}
+              invalid={exceeds}
+              onChange={onAmountChange}
+              onBlur={onAmountBlur}
+            />
+            <Dropdown
+              compact
+              options={[
+                { value: 'HIVE', label: assetSymbols.HIVE },
+                { value: 'HBD', label: assetSymbols.HBD },
+              ]}
               value={current.asset}
-              onChange={(e) =>
-                setParams((prev) => ({
-                  ...prev,
-                  ["__gameCreateBet"]: { ...current, asset: e.target.value },
-                }))
-              }
-              style={{
-                flex: '0 0 20%',
-                appearance: 'none',
-                backgroundColor: 'black',
-                padding: '0 20px 0 8px',
-                backgroundImage:
-                  'linear-gradient(45deg, transparent 50%, var(--color-primary-lighter) 50%), linear-gradient(135deg, var(--color-primary-lighter) 50%, transparent 50%)',
-                backgroundPosition:
-                  'calc(100% - 12px) center, calc(100% - 7px) center',
-                backgroundSize: '5px 5px, 5px 5px',
-                backgroundRepeat: 'no-repeat',
-                color: 'var(--color-primary-lighter)',
-              }}
-            >
-              <option value="HIVE">{assetSymbols.HIVE}</option>
-              <option value="HBD">{assetSymbols.HBD}</option>
-            </select>
-
-            <span
-              style={{
-                flex: '0 0 auto',
-                fontSize: 'var(--font-size-base)',
-                color: exceeds ? 'red' : 'var(--color-primary-lighter)',
-              }}
-            >
-              {available.toFixed(3)} {current.asset === 'HBD' ? assetSymbols.HBD : assetSymbols.HIVE}
-            </span>
+              onChange={(asset) => setParams((prev) => ({ ...prev, __gameCreateBet: { ...current, asset } }))}
+            />
+            <GamblingInfoIcon context="game" />
           </div>
+          <span className={exceeds ? 'err' : 'dim'}>
+            Available: {available.toFixed(3)} {current.asset === 'HBD' ? assetSymbols.HBD : assetSymbols.HIVE}
+          </span>
           {betDefined && (
-            <div
-              style={{
-
-                marginTop: '20px'
+            <Switch
+              name="Let the other player buy the first move?"
+              checked={fmpActive}
+              onChange={(enabled) => {
+                setPfmActive(enabled)
+                setParams((prev) => ({ ...prev, __gameFmpEnabled: enabled }))
               }}
-            >
-              <NeonSwitch
-                name="Enable to buy off the first move from you?"
-                checked={fmpActive}
-                onChange={(val) => {
-                  // Update UI switch
-                  setPfmActive(val)
-
-                  // Also store in params used by transaction logic
-                  setParams(prev => ({
-                    ...prev,
-                    __gameFmpEnabled: val
-                  }))
-                }}
-              />
-              {fmpActive && (
-
-                <div style={{
-                  marginTop: '20px'
-                }}>
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '8px',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-
-                    <FloatingLabelInput
-                      type="text"
-                      inputMode="decimal"
-                      placeholder="Amount"
-                      label="First Move Payment (optional)"
-                      value={fmpAmount}
-                      onChange={onFmpAmountChange}
-                      onBlur={onFmpAmountBlur}
-                      style={{
-                        flex: '0 0 70%',
-                        borderColor: fmpInvalid ? 'red' : 'var(--color-primary-lighter)',
-                        boxShadow: fmpInvalid ? '0 0 8px red' : 'none',
-                      }}
-                    />
-
-                    <span
-                      style={{
-                        flex: '0 0 auto',
-                        fontSize: 'var(--font-size-base)',
-                        color: fmpInvalid ? 'red' : 'var(--color-primary-lighter)',
-                      }}
-                    >
-                      {fmpAmount} {current.asset}
-                    </span>
-                  </div>
-                  <div style={{
-                    marginTop: '20px'
-                  }}>
-                    This amount will be sent to your wallet in return of the first move in the game.
-                  </div>
-                </div>
-              )}
-            </div>
+            />
           )}
-
+          {betDefined && fmpActive && (
+            <>
+              <TextField
+                inputMode="decimal"
+                placeholder="0.000"
+                label="First move price"
+                value={fmpAmount}
+                invalid={fmpInvalid}
+                onChange={onFmpAmountChange}
+                onBlur={onFmpAmountBlur}
+              />
+              <span className="dim">You receive this amount in return for the first move.</span>
+            </>
+          )}
         </div>
-
       )}
 
-      {/* Reused table for continue */}
       {view === 'continue' && (
         <GameTable
-          type="continue"
           games={continueGames}
-          onClick={handleLoad}
-          loading={activeLoading}
-          error={activeError}
-          sortKey={continueSortKey}
-          sortDir={continueSortDir}
-          onSortChange={handleContinueSortChange}
+          loading={activeLoading && 'Loading active games...'}
+          error={activeError && 'Failed to load active games.'}
+          empty="No ongoing games for you yet."
+          sort={continueSort}
+          onSort={saveSort('continue', setContinueSort)}
+          selectedId={params.__gameId}
+          onSelect={(game) => onGameSelected?.(game, 'continue')}
+          columns={[
+            {
+              key: 'nextTurn',
+              label: 'Next turn',
+              // My own turn first, then by name.
+              value: (game) => (isMyTurn(game) ? '' : stripHivePrefix(game.nextTurnPlayer)),
+              render: (game) => (!game.opponent ? '-' : isMyTurn(game) ? <b>&gt; Your turn</b> : 'Opponent'),
+            },
+            {
+              key: 'opponent',
+              label: 'Opponent',
+              value: (game) => stripHivePrefix(game.opponent),
+              render: (game) => stripHivePrefix(game.opponent) || 'nobody joined yet',
+            },
+            BET_COLUMN,
+          ]}
         />
       )}
 
-      {/* Reused table for join */}
       {view === 'g_join' && (
         <GameTable
-          type="join"
           games={newGames}
-          onClick={handleJoin}
-          loading={lobbyLoading}
-          error={lobbyError}
-          sortKey={lobbySortKey}
-          sortDir={lobbySortDir}
-          onSortChange={handleLobbySortChange}
+          loading={lobbyLoading && 'Loading lobby games...'}
+          error={lobbyError && 'Failed to load lobby games.'}
+          empty="No games available to join right now."
+          sort={lobbySort}
+          onSort={saveSort('lobby', setLobbySort)}
+          selectedId={params.__gameId}
+          onSelect={(game) => onGameSelected?.(game, 'g_join')}
+          columns={[
+            {
+              key: 'creator',
+              label: 'Creator',
+              value: (game) => stripHivePrefix(game.creator),
+              render: (game) => stripHivePrefix(game.creator),
+            },
+            BET_COLUMN,
+          ]}
         />
       )}
     </div>
+  )
+}
+
+const stripHivePrefix = (account) => account?.replace(/^hive:/, '') ?? ''
+
+const BET_COLUMN = {
+  key: 'bet',
+  label: 'Bet',
+  align: 'right',
+  value: (game) => Number(game.bet) || 0,
+  render: (game) => (Number(game.bet) > 0 ? `${Number(game.bet).toFixed(3)} ${String(game.asset ?? '').toUpperCase()}` : '-'),
+}
+
+function GameTable({ games, columns, loading, error, empty, sort, onSort, selectedId, onSelect }) {
+  const sorted = useMemo(() => {
+    const column = columns.find(({ key }) => key === sort.key) ?? columns[0]
+    const direction = sort.dir === 'asc' ? 1 : -1
+    return [...games].sort((a, b) => {
+      const x = column.value(a)
+      const y = column.value(b)
+      const order = typeof x === 'number' ? x - y : x.toLowerCase().localeCompare(y.toLowerCase())
+      return order * direction
+    })
+  }, [games, sort])
+
+  if (loading) return <Loading>{loading}</Loading>
+  if (error) return <Notice>{error}</Notice>
+  if (games.length === 0) return <p className="dim">{empty}</p>
+
+  return (
+    <DataTable
+      headers={columns.map(({ key, label, align }) => ({
+        label: <SortButton label={label} direction={sort.key === key ? sort.dir : null} onClick={() => onSort(key)} />,
+        style: { textAlign: align },
+      }))}
+      rows={sorted.map((game) => ({
+        key: game.id,
+        selected: game.id === selectedId,
+        onClick: () => onSelect(game),
+        cells: columns.map(({ render, align }) => ({ content: render(game), style: { textAlign: align } })),
+      }))}
+    />
   )
 }

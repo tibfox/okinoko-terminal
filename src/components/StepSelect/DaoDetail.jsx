@@ -1,12 +1,14 @@
-import { useState, useEffect, useRef, useContext, useMemo, useCallback } from 'preact/hooks'
+import { useState, useContext, useMemo, useCallback } from 'preact/hooks'
 import { useQuery } from '@urql/preact'
 import { gql } from '@urql/preact'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faLink, faChevronDown, faChevronUp, faPlus } from '@fortawesome/free-solid-svg-icons'
-import NeonButton from '../buttons/NeonButton.jsx'
-import Avatar from '../common/Avatar.jsx'
-import NeonSwitch from '../common/NeonSwitch.jsx'
+import { faLink, faPlus } from '@fortawesome/free-solid-svg-icons'
+import Button from '../ui/Button.jsx'
+import { Collapsible } from '../ui/Collapsible.jsx'
+import Switch from '../ui/Switch.jsx'
+import { Tabs } from '../ui/Tabs.jsx'
 import AssetAmountInput from '../common/AssetAmountInput.jsx'
+import { DetailColumns, DetailHead, DetailView, Facts } from './DetailView.jsx'
 import CopyUrlButton from '../common/CopyUrlButton.jsx'
 import { isClosedProposal } from './daoHelpers.js'
 import { PopupContext } from '../../popup/context.js'
@@ -15,58 +17,10 @@ import useExecuteHandler from '../../lib/useExecuteHandler.js'
 import { DAO_VSC_ID } from './daoQueries.js'
 import { DEEP_LINK_TYPES } from '../../hooks/useDeepLink.js'
 
-// Cookie helpers for collapse state persistence
-const COOKIE_NAME = 'daoDetailCollapse'
-const DEFAULT_COLLAPSE_STATE = {
-  header: false,
-  treasury: false,
-  properties: true,
-  members: true,
-}
-
-function getCollapseStateFromCookie() {
-  if (typeof document === 'undefined') return DEFAULT_COLLAPSE_STATE
-  const match = (document.cookie || '')
-    .split(';')
-    .map((c) => c.trim())
-    .find((c) => c.startsWith(`${COOKIE_NAME}=`))
-  if (!match) return DEFAULT_COLLAPSE_STATE
-  try {
-    return { ...DEFAULT_COLLAPSE_STATE, ...JSON.parse(decodeURIComponent(match.split('=')[1] || '{}')) }
-  } catch {
-    return DEFAULT_COLLAPSE_STATE
-  }
-}
-
-function setCollapseStateToCookie(state) {
-  if (typeof document === 'undefined') return
-  const expires = new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toUTCString()
-  document.cookie = `${COOKIE_NAME}=${encodeURIComponent(JSON.stringify(state))}; expires=${expires}; path=/`
-}
-
-// Hook to measure container width using ResizeObserver
-function useContainerWidth(ref, breakpoint = 500) {
-  const [isNarrow, setIsNarrow] = useState(false)
-
-  useEffect(() => {
-    if (!ref.current) return
-
-    // Set initial state immediately
-    const initialWidth = ref.current.getBoundingClientRect().width
-    setIsNarrow(initialWidth < breakpoint)
-
-    const observer = new ResizeObserver((entries) => {
-      for (const entry of entries) {
-        setIsNarrow(entry.contentRect.width < breakpoint)
-      }
-    })
-
-    observer.observe(ref.current)
-    return () => observer.disconnect()
-  }, [ref, breakpoint])
-
-  return isNarrow
-}
+const PROPOSAL_TABS = [
+  { id: 'active', label: 'Active' },
+  { id: 'closed', label: 'Closed' },
+]
 
 const DAO_DETAIL_QUERY = gql`
   query DaoDetail($projectId: numeric!) {
@@ -152,7 +106,7 @@ function AddFundsPopup({ projectId, fundsAsset, votingSystem, onClose, onSend, b
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', paddingTop: '8px' }}>
+    <div className="col gap-3" style={{ paddingTop: '8px' }}>
       <AssetAmountInput
         label="Amount"
         amount={amount}
@@ -163,66 +117,30 @@ function AddFundsPopup({ projectId, fundsAsset, votingSystem, onClose, onSend, b
       />
 
       {!isDemocratic && (
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          gap: '12px',
-          padding: '8px 0',
-          marginBottom: '60px',
-        }}>
-          <span style={{
-            color: 'var(--color-primary-lighter)',
-            fontSize: 'var(--font-size-base)',
-            opacity: toStake ? 0.5 : 1,
-          }}>
+        <div className="flex items-center gap-3 mb-4" style={{ padding: '8px 0' }}>
+          <span className="text" style={{ opacity: toStake ? 0.5 : 1 }}>
             Treasury
           </span>
-          <NeonSwitch
+          <Switch
             checked={toStake}
             onChange={setToStake}
             beep={false}
           />
-          <span style={{
-            color: 'var(--color-primary-lighter)',
-            fontSize: 'var(--font-size-base)',
-            opacity: toStake ? 1 : 0.5,
-          }}>
+          <span className="text" style={{ opacity: toStake ? 1 : 0.5 }}>
             Stake
           </span>
         </div>
       )}
 
       {isDemocratic && (
-        <div style={{
-          fontSize: 'var(--font-size-base)',
-          color: 'var(--color-primary-darker)',
-          fontStyle: 'italic',
-          marginBottom: '60px',
-        }}>
+        <div className="dim mb-4">
           Democratic DAOs can only add funds to the treasury.
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={!isValidAmount || isProcessing}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          background: isValidAmount && !isProcessing ? 'var(--color-primary-darkest)' : 'transparent',
-          color: isValidAmount && !isProcessing ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-          padding: '0.75rem 1rem',
-          cursor: isValidAmount && !isProcessing ? 'pointer' : 'not-allowed',
-          fontSize: 'var(--font-size-base)',
-          letterSpacing: '0.2em',
-          textTransform: 'uppercase',
-          fontFamily: 'var(--font-family-base)',
-          transition: 'all 0.2s ease',
-          opacity: isValidAmount && !isProcessing ? 1 : 0.4,
-        }}
-      >
+      <Button variant="primary" block onClick={handleSubmit} disabled={!isValidAmount || isProcessing}>
         {isProcessing ? 'Processing...' : 'Send'}
-      </button>
+      </Button>
     </div>
   )
 }
@@ -235,13 +153,7 @@ export default function DaoDetail({
   isMember,
   onJoin,
   joinPending,
-  isMobile: isMobileProp,
 }) {
-  const containerRef = useRef(null)
-  const isContainerNarrow = useContainerWidth(containerRef, 500)
-  // Use container width for responsiveness, fallback to prop
-  const isNarrow = isContainerNarrow || isMobileProp
-  const [collapseState, setCollapseState] = useState(() => getCollapseStateFromCookie())
   const [proposalFilter, setProposalFilter] = useState('active') // 'active' or 'closed'
   const popup = useContext(PopupContext)
 
@@ -261,15 +173,6 @@ export default function DaoDetail({
     params: {},
     disablePreview: true,
   })
-
-  // Helper to toggle collapse state and persist to cookie
-  const toggleCollapse = (key) => {
-    setCollapseState((prev) => {
-      const newState = { ...prev, [key]: !prev[key] }
-      setCollapseStateToCookie(newState)
-      return newState
-    })
-  }
 
   // Function to open add funds popup
   const openAddFundsPopup = useCallback((dao) => {
@@ -297,14 +200,14 @@ export default function DaoDetail({
 
   if (detailFetching) {
     return (
-      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <div className="flex items-center gap-2">
         <span>Loading DAO details…</span>
       </div>
     )
   }
 
   if (detailError || !detailData) {
-    return <div style={{ color: 'var(--color-primary-lighter)' }}>Could not load DAO details.</div>
+    return <div className="text">Could not load DAO details.</div>
   }
 
   const projRows = detailData.project || []
@@ -344,462 +247,89 @@ export default function DaoDetail({
     return acc
   }, {})
 
-  const headerLayoutStyle = isNarrow
-    ? { display: 'flex', flexDirection: 'row', gap: '12px', alignItems: 'flex-start' }
-    : { display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '12px', alignItems: 'center' }
-
-  const popupButtonStyle = {
-    backgroundColor: 'transparent',
-    color: 'var(--color-primary-lighter)',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
-    fontSize: 'var(--font-size-base)',
-    padding: '0.5em 1em',
-    cursor: 'pointer',
-    border: '1px solid var(--color-primary-darkest)',
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '6px',
-    textAlign: 'left',
-    whiteSpace: 'nowrap',
-    marginTop: 0,
-  }
+  const fundsAsset = (base.funds_asset || 'HIVE').toUpperCase()
+  const stakeMin = Number(base.stake_min_amount) || 0
+  const joinPrice = stakeMin > 0 ? ` (${base.voting_system === '1' ? '≥' : ''}${stakeMin} ${fundsAsset})` : ''
+  const shownProposals = proposals.filter((p) => isClosedProposal(p) === (proposalFilter === 'closed'))
+  const funds = Object.entries(treasuryTotals).map(([asset, amount]) => `${amount.toFixed(3)} ${asset}`)
 
   return (
-    <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', gap: '12px', minWidth: '260px', position: 'relative' }}>
-      {/* Header Container */}
-      <div
-        style={{
-          padding: isNarrow ? '12px' : '16px',
-          background: 'linear-gradient(135deg, rgba(246, 173, 85, 0.1) 0%, rgba(79, 209, 197, 0.1) 100%)',
-          border: '1px solid var(--color-primary-darkest)',
-        }}
-      >
-        <div
-          onClick={() => toggleCollapse('header')}
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            marginBottom: collapseState.header ? 0 : '10px',
-            userSelect: 'none',
-          }}
-        >
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontWeight: 700, fontSize: 'var(--font-size-base)' }}>
-              {base.name || `DAO #${projectId}`}
-            </div>
-            {base.description && (
-              <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.8, marginTop: '4px', lineHeight: 1.4 }}>
-                {base.description}
-              </div>
-            )}
-          </div>
-          <FontAwesomeIcon
-            icon={collapseState.header ? faChevronDown : faChevronUp}
-            style={{ fontSize: '0.8rem', opacity: 0.8, marginTop: '4px' }}
-          />
-        </div>
-        {!collapseState.header && (
-          <div style={headerLayoutStyle}>
-            {isNarrow ? (
-              <>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 'var(--font-size-base)', lineHeight: 1.4, opacity: 0.9 }}>by {base.created_by || 'n/a'}</div>
-                  <div style={{ marginTop: '8px', display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {daoUrl && (
-                      <NeonButton
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          try {
-                            window.open(daoUrl, '_blank')
-                          } catch {}
-                        }}
-                        style={popupButtonStyle}
-                      >
-                        <FontAwesomeIcon icon={faLink} style={{ fontSize: '0.9rem' }} />
-                        <span>Open DAO URL</span>
-                      </NeonButton>
-                    )}
-                    {!isMember && onJoin && (
-                      <NeonButton disabled={joinPending} onClick={(e) => { e.stopPropagation(); onJoin(base) }} style={popupButtonStyle}>
-                        {joinPending ? 'Joining…' : (() => {
-                          const stakeMin = Number(base.stake_min_amount) || 0
-                          const asset = (base.funds_asset || 'HIVE').toUpperCase()
-                          const isStakeBased = base.voting_system === '1'
-                          if (stakeMin > 0) {
-                            return `Join DAO (${isStakeBased ? '≥' : ''}${stakeMin} ${asset})`
-                          }
-                          return 'Join DAO'
-                        })()}
-                      </NeonButton>
-                    )}
-                    {onCreateProposal && (isMember || base.proposals_members_only === false) && (
-                      <NeonButton
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onCreateProposal(projectId, base)
-                        }}
-                        style={popupButtonStyle}
-                      >
-                        <FontAwesomeIcon icon={faPlus} style={{ fontSize: '0.9rem' }} />
-                        <span>Create Proposal</span>
-                      </NeonButton>
-                    )}
-                    <CopyUrlButton
-                      type={DEEP_LINK_TYPES.DAO}
-                      id={projectId}
-                      iconOnly
-                      style={popupButtonStyle}
-                    />
-                  </div>
-                </div>
-                <div style={{ flexShrink: 0, textAlign: 'center' }}>
-                  <Avatar username={base.created_by} size={70} />
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                    {daoUrl && (
-                      <NeonButton
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          try {
-                            window.open(daoUrl, '_blank')
-                          } catch {}
-                        }}
-                        style={popupButtonStyle}
-                      >
-                        <FontAwesomeIcon icon={faLink} style={{ fontSize: '0.9rem' }} />
-                        <span>Open DAO URL</span>
-                      </NeonButton>
-                    )}
-                    {!isMember && onJoin && (
-                      <NeonButton disabled={joinPending} onClick={(e) => { e.stopPropagation(); onJoin(base) }} style={popupButtonStyle}>
-                        {joinPending ? 'Joining…' : (() => {
-                          const stakeMin = Number(base.stake_min_amount) || 0
-                          const asset = (base.funds_asset || 'HIVE').toUpperCase()
-                          const isStakeBased = base.voting_system === '1'
-                          if (stakeMin > 0) {
-                            return `Join DAO (${isStakeBased ? '≥' : ''}${stakeMin} ${asset})`
-                          }
-                          return 'Join DAO'
-                        })()}
-                      </NeonButton>
-                    )}
-                    {onCreateProposal && (isMember || base.proposals_members_only === false) && (
-                      <NeonButton
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          onCreateProposal(projectId, base)
-                        }}
-                        style={popupButtonStyle}
-                      >
-                        <FontAwesomeIcon icon={faPlus} style={{ fontSize: '0.9rem' }} />
-                        <span>Create Proposal</span>
-                      </NeonButton>
-                    )}
-                    <CopyUrlButton
-                      type={DEEP_LINK_TYPES.DAO}
-                      id={projectId}
-                      iconOnly
-                      style={popupButtonStyle}
-                    />
-                  </div>
-                </div>
-                <div
-                  style={{
-                    textAlign: 'center',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '6px',
-                  }}
-                >
-                  <Avatar username={base.created_by} size={140} />
-                  <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.9 }}>
-                    {base.created_by || 'Unknown owner'}
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+    <DetailView>
+      <DetailHead title={base.name || `DAO #${projectId}`} description={base.description} account={base.created_by}>
+        {!isMember && onJoin && (
+          <Button small variant="primary" disabled={joinPending} onClick={() => onJoin(base)}>
+            {joinPending ? 'Joining…' : `Join DAO${joinPrice}`}
+          </Button>
         )}
-      </div>
-
-      {/* Treasury Container */}
-      <div
-        style={{
-          padding: '12px',
-          background: 'rgba(0, 0, 0, 0.2)',
-          border: '1px solid var(--color-primary-darkest)',
-        }}
-      >
-        <div
-          onClick={() => toggleCollapse('treasury')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            marginBottom: collapseState.treasury ? 0 : '10px',
-            userSelect: 'none',
-          }}
-        >
-          <span style={{ fontWeight: 700, fontSize: 'var(--font-size-base)' }}>Treasury</span>
-          <FontAwesomeIcon
-            icon={collapseState.treasury ? faChevronDown : faChevronUp}
-            style={{ fontSize: '0.8rem', opacity: 0.8 }}
-          />
-        </div>
-        {!collapseState.treasury && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lighter)' }}>
-              {Object.keys(treasuryTotals).length === 0
-                ? 'No treasury movements yet.'
-                : Object.entries(treasuryTotals)
-                    .map(([asset, amt]) => `${Number(amt).toFixed(3)} ${asset}`)
-                    .join(' · ')}
-            </div>
-            {isMember && (
-              <NeonButton
-                onClick={(e) => {
-                  e.stopPropagation()
-                  openAddFundsPopup(base)
-                }}
-                style={popupButtonStyle}
-              >
-                <FontAwesomeIcon icon={faPlus} style={{ fontSize: '0.9rem' }} />
-                <span>Add Funds / Stake</span>
-              </NeonButton>
-            )}
-          </div>
+        {onCreateProposal && (isMember || base.proposals_members_only === false) && (
+          <Button small variant="primary" onClick={() => onCreateProposal(projectId, base)}>
+            <FontAwesomeIcon icon={faPlus} /> Create Proposal
+          </Button>
         )}
-      </div>
+        {daoUrl && (
+          <Button small onClick={() => window.open(daoUrl, '_blank', 'noopener')}>
+            <FontAwesomeIcon icon={faLink} /> Open DAO URL
+          </Button>
+        )}
+        <CopyUrlButton type={DEEP_LINK_TYPES.DAO} id={projectId} />
+      </DetailHead>
 
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: isNarrow ? 'column' : 'row',
-          gap: isNarrow ? '16px' : '24px',
-          padding: '16px 0',
-          background: 'linear-gradient(135deg, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0.15) 100%)',
-        }}
-      >
-        <div
-          style={{
-            flex: isNarrow ? 'none' : 1,
-            width: isNarrow ? '100%' : 'auto',
-            minWidth: 0,
-            padding: '12px',
-            background: 'rgba(0, 0, 0, 0.2)',
-            border: '1px solid var(--color-primary-darkest)',
-          }}
-        >
-          {isNarrow && (
-            <div
-              onClick={() => toggleCollapse('properties')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                cursor: 'pointer',
-                marginBottom: collapseState.properties ? 0 : '10px',
-                userSelect: 'none',
-              }}
-            >
-              <span style={{ fontWeight: 700, fontSize: 'var(--font-size-base)' }}>DAO Properties</span>
-              <FontAwesomeIcon
-                icon={collapseState.properties ? faChevronDown : faChevronUp}
-                style={{ fontSize: '0.8rem', opacity: 0.8 }}
-              />
-            </div>
-          )}
-          {(!isNarrow || !collapseState.properties) && (
-            <>
-              <div
-                style={{
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '8px',
-                  fontSize: 'var(--font-size-base)',
-                }}
-              >
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ opacity: 0.85 }}>Voting</span>
-                  <span style={{ color: 'var(--color-primary-lighter)' }}>
-                    {base.voting_system === '1' ? 'Stake-weighted' : 'Democratic'}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ opacity: 0.85 }}>Minimum Stake / Fee</span>
-                  <span style={{ color: 'var(--color-primary-lighter)' }}>
-                    {base.stake_min_amount ?? '?'} {(base.funds_asset || 'HIVE').toUpperCase()}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ opacity: 0.85 }}>Proposal Cost</span>
-                  <span style={{ color: 'var(--color-primary-lighter)' }}>
-                    {base.proposal_cost ?? '?'} {(base.funds_asset || 'HIVE').toUpperCase()}
-                  </span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ opacity: 0.85 }}>Threshold</span>
-                  <span style={{ color: 'var(--color-primary-lighter)' }}>
-                    {base.threshold_percent ?? '?'}%
-                  </span>
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ opacity: 0.85 }}>Quorum</span>
-                  <span style={{ color: 'var(--color-primary-lighter)' }}>
-                    {base.quorum_percent ?? '?'}%
-                  </span>
-                </div>
-              </div>
-            </>
+      <Collapsible title="Treasury" storageKey="okinoko_dao_treasury">
+        <div className="flex items-center between gap-2 wrap">
+          <span className="bright">{funds.join(' · ') || 'No treasury movements yet.'}</span>
+          {isMember && (
+            <Button small onClick={() => openAddFundsPopup(base)}>
+              <FontAwesomeIcon icon={faPlus} /> Add Funds / Stake
+            </Button>
           )}
         </div>
+      </Collapsible>
 
-        <div
-          style={{
-            flex: isNarrow ? 'none' : 1,
-            minWidth: 0,
-            padding: '12px',
-            background: 'rgba(0, 0, 0, 0.2)',
-            border: '1px solid var(--color-primary-darkest)',
-          }}
-        >
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
-              <span style={{ fontWeight: 700 }}>
-                Proposals ({base.proposals_members_only === false ? 'Public' : 'Members only'})
-              </span>
-              <div style={{ display: 'flex', gap: '4px' }}>
-                <button
-                  onClick={() => setProposalFilter('active')}
-                  style={{
-                    background: proposalFilter === 'active' ? 'var(--color-primary-darker)' : 'transparent',
-                    color: proposalFilter === 'active' ? 'black' : 'var(--color-primary-lighter)',
-                    border: '1px solid var(--color-primary-darkest)',
-                    padding: '4px 8px',
-                    fontSize: 'var(--font-size-base)',
-                    cursor: 'pointer',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Active
-                </button>
-                <button
-                  onClick={() => setProposalFilter('closed')}
-                  style={{
-                    background: proposalFilter === 'closed' ? 'var(--color-primary-darker)' : 'transparent',
-                    color: proposalFilter === 'closed' ? 'black' : 'var(--color-primary-lighter)',
-                    border: '1px solid var(--color-primary-darkest)',
-                    padding: '4px 8px',
-                    fontSize: 'var(--font-size-base)',
-                    cursor: 'pointer',
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Closed
-                </button>
-              </div>
-            </div>
-            {(() => {
-              const filteredProposals = proposals.filter((p) =>
-                proposalFilter === 'active' ? !isClosedProposal(p) : isClosedProposal(p)
-              )
-              if (proposals.length === 0) {
-                return <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.8 }}>No proposals yet.</div>
-              }
-              if (filteredProposals.length === 0) {
-                return (
-                  <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.8 }}>
-                    No {proposalFilter} proposals.
-                  </div>
-                )
-              }
-              return (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  {filteredProposals.map((p) => (
-                    <div
-                      key={p.proposal_id}
-                      style={{
-                        border: '1px solid var(--color-primary-darkest)',
-                        padding: '6px 8px',
-                        cursor: onProposalClick ? 'pointer' : 'default',
-                      }}
-                      onClick={() => onProposalClick?.(p)}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700 }}>
-                        <span>{p.name || `Proposal #${p.proposal_id}`}</span>
-                        <span style={{ color: 'var(--color-primary)' }}>
-                          {p.result?.toUpperCase() || p.state || 'pending'}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.85 }}>
-                        ID {p.proposal_id} · Ready at {p.ready_at ?? 'n/a'} · Creator {p.created_by || 'n/a'}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )
-            })()}
-          </div>
-        </div>
-      </div>
-
-      {/* Members Container */}
-      <div
-        style={{
-          padding: '12px',
-          background: 'rgba(0, 0, 0, 0.2)',
-          border: '1px solid var(--color-primary-darkest)',
-        }}
-      >
-        <div
-          onClick={() => toggleCollapse('members')}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            cursor: 'pointer',
-            marginBottom: collapseState.members ? 0 : '10px',
-            userSelect: 'none',
-          }}
-        >
-          <span style={{ fontWeight: 700, fontSize: 'var(--font-size-base)' }}>
-            Members ({members.length})
-          </span>
-          <FontAwesomeIcon
-            icon={collapseState.members ? faChevronDown : faChevronUp}
-            style={{ fontSize: '0.8rem', opacity: 0.8 }}
+      <DetailColumns>
+        <Collapsible title="Properties" storageKey="okinoko_dao_properties">
+          <Facts
+            rows={[
+              ['Voting', base.voting_system === '1' ? 'Stake-weighted' : 'Democratic'],
+              ['Minimum Stake / Fee', `${base.stake_min_amount ?? '?'} ${fundsAsset}`],
+              ['Proposal Cost', `${base.proposal_cost ?? '?'} ${fundsAsset}`],
+              ['Threshold', `${base.threshold_percent ?? '?'}%`],
+              ['Quorum', `${base.quorum_percent ?? '?'}%`],
+            ]}
           />
-        </div>
-        {!collapseState.members && (
-          members.length === 0 ? (
-            <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.8 }}>No members listed.</div>
-          ) : (
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: 'var(--font-size-base)' }}>
-              {members.map((m) => (
-                <span
-                  key={m.name}
-                  style={{
-                    padding: '4px 8px',
-                    border: '1px solid var(--color-primary-darkest)',
-                    opacity: m.active ? 1 : 0.6,
-                  }}
-                >
-                  {m.name} {m.active ? '' : '(former)'}
+        </Collapsible>
+
+        <Collapsible title={`Proposals (${base.proposals_members_only === false ? 'Public' : 'Members only'})`}>
+          <Tabs small tabs={PROPOSAL_TABS} activeTab={proposalFilter} onChange={setProposalFilter} />
+          <div className="col gap-1 mt-2">
+            {shownProposals.length === 0 && (
+              <span className="dim">No {proposals.length === 0 ? '' : `${proposalFilter} `}proposals yet.</span>
+            )}
+            {shownProposals.map((p) => (
+              <button key={p.proposal_id} type="button" className="row-button" onClick={() => onProposalClick?.(p)}>
+                <span className="row-button__head">
+                  <span>{p.name || `Proposal #${p.proposal_id}`}</span>
+                  <span className="accent upper">{p.result || p.state || 'pending'}</span>
                 </span>
-              ))}
-            </div>
-          )
+                <span>#{p.proposal_id} · by {p.created_by || 'n/a'}</span>
+              </button>
+            ))}
+          </div>
+        </Collapsible>
+      </DetailColumns>
+
+      <Collapsible title={`Members (${members.length})`} defaultCollapsed storageKey="okinoko_dao_members">
+        {members.length === 0 ? (
+          <span className="dim">No members listed.</span>
+        ) : (
+          <div className="chips">
+            {members.map((m) => (
+              <span key={m.name} className={`chip ${m.active ? '' : 'chip--off'}`}>
+                {m.name} {m.active ? '' : '(former)'}
+              </span>
+            ))}
+          </div>
         )}
-      </div>
-    </div>
+      </Collapsible>
+    </DetailView>
   )
 }
