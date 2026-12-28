@@ -138,56 +138,6 @@
       "groupHeader": "Minting"
     },
     {
-      "name": "mintBatch",
-      "friendlyName": "Mint Batch",
-      "description": "Mint multiple token IDs in a single transaction. Owner only.",
-      "parse": "raw",
-      "parameters": [
-        {
-          "name": "To",
-          "payloadName": "to",
-          "type": "string",
-          "mandatory": true,
-          "hintText": "The recipient address.",
-          "sortIndex": 0
-        },
-        {
-          "name": "Token IDs (comma separated)",
-          "payloadName": "ids",
-          "type": "string",
-          "mandatory": true,
-          "hintText": "Comma-separated list of token IDs to mint.",
-          "sortIndex": 1
-        },
-        {
-          "name": "Amounts (comma separated)",
-          "payloadName": "amounts",
-          "type": "string",
-          "mandatory": true,
-          "hintText": "Comma-separated list of amounts for each token ID.",
-          "sortIndex": 2
-        },
-        {
-          "name": "Max Supplies (comma separated)",
-          "payloadName": "maxSupplies",
-          "type": "string",
-          "mandatory": false,
-          "hintText": "Comma-separated max supplies for each token ID.",
-          "sortIndex": 3
-        },
-        {
-          "name": "Data",
-          "payloadName": "data",
-          "type": "string",
-          "mandatory": false,
-          "hintText": "Additional data passed to the receiver.",
-          "sortIndex": 4
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Minting"
-    },
-    {
       "name": "mintSeries",
       "friendlyName": "Mint Series",
       "description": "Mint a numbered series of tokens (e.g. card-1, card-2, ...) in a single transaction. Owner only.",

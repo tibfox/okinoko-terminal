@@ -2,6 +2,7 @@ import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const normalizeReceiver = (val) => {
   let next = val.replace(/@/g, '')
@@ -12,6 +13,7 @@ const normalizeReceiver = (val) => {
 }
 
 export default function NftSendPopup({ onClose, onSuccess, aioha, user, contractId, tokenId, balance, isUnique, collectionInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const [to, setTo] = useState('hive:')
   const [amount, setAmount] = useState(isUnique ? '1' : '1')
   const [isProcessing, setIsProcessing] = useState(false)
@@ -49,7 +51,7 @@ export default function NftSendPopup({ onClose, onSuccess, aioha, user, contract
         data: '',
       }
 
-      const res = await aioha.vscCallContract(contractId, 'safeTransferFrom', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'safeTransferFrom', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()

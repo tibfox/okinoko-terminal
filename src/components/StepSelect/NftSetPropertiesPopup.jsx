@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const fetchProperties = async (graphqlEndpoint, contractId, tokenId) => {
   const query = `query GetProps($contractId: String!, $keys: [String!]!) {
@@ -20,6 +21,7 @@ const fetchProperties = async (graphqlEndpoint, contractId, tokenId) => {
 }
 
 export default function NftSetPropertiesPopup({ onClose, onSuccess, aioha, contractId, tokenId, templateId, hasOwnProperties, collectionInfo, graphqlEndpoint }) {
+  const { callContract } = useTrackedContract(aioha)
   const [properties, setProperties] = useState('')
   const [jsonError, setJsonError] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -82,7 +84,7 @@ export default function NftSetPropertiesPopup({ onClose, onSuccess, aioha, contr
         properties: typeof parsedProperties === 'object' ? JSON.stringify(parsedProperties) : parsedProperties,
       }
 
-      const res = await aioha.vscCallContract(contractId, 'setProperties', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'setProperties', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()
@@ -116,10 +118,10 @@ export default function NftSetPropertiesPopup({ onClose, onSuccess, aioha, contr
                 onChange={(e) => setProperties(e.target.value)}
                 disabled={loadingProps}
                 spellcheck={false}
+                rows={Math.max(3, (properties || '').split('\n').length)}
                 className="floating-label-input__field"
                 style={{
                   width: '100%',
-                  minHeight: '100px',
                   background: '#000',
                   color: 'var(--color-primary)',
                   fontFamily: 'monospace',

@@ -5,6 +5,7 @@ import FormField from '../common/FormField.jsx'
 import NeonSwitch from '../common/NeonSwitch.jsx'
 import NftPropertiesInput from '../common/NftPropertiesInput.jsx'
 import { MAX_TOKEN_ID_LEN, MAX_ADDRESS_LEN, validateAddress } from '../../lib/nftValidation.js'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 function generateRandomPrefix() {
@@ -88,6 +89,7 @@ const normalizeReceiver = (val) => {
 }
 
 export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, contractId, collectionInfo, initialTemplateId, hasuraHttp }) {
+  const { callContract } = useTrackedContract(aioha)
   const defaultTo = user ? (user.startsWith('hive:') ? user : `hive:${user}`) : 'hive:'
 
   // Detect pattern from template ID
@@ -247,7 +249,7 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
         }
         if (sfx) payload.idSuffix = sfx
 
-        res = await aioha.vscCallContract(contractId, 'mintSeries', payload, 10000, [], KeyTypes.Active)
+        res = await callContract(contractId, 'mintSeries', payload, 10000000, [], KeyTypes.Active)
       } else if (useTemplate && useFirstAsTemplate && parsedCount > 1) {
         // Two-op transaction: 1) mint template NFT, 2) mintSeries for the rest with template
         const netId = aioha.vscNetId || 'vsc-mainnet'
@@ -278,7 +280,7 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
           required_auths: [user],
           required_posting_auths: [],
           id: 'vsc.call',
-          json: JSON.stringify({ net_id: netId, contract_id: contractId, action, payload, rc_limit: 10000, intents: [] }),
+          json: JSON.stringify({ net_id: netId, contract_id: contractId, action, payload, rc_limit: 10000000, intents: [] }),
         }]
 
         res = await aioha.signAndBroadcastTx([
@@ -302,7 +304,7 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
           payload.propertiesTemplate = externalTemplate.trim()
         }
 
-        res = await aioha.vscCallContract(contractId, 'mintSeries', payload, 10000, [], KeyTypes.Active)
+        res = await callContract(contractId, 'mintSeries', payload, 10000000, [], KeyTypes.Active)
       }
       if (res?.success) {
         onSuccess?.()

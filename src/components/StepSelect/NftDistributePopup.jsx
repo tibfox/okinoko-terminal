@@ -4,6 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faPlus, faTrash } from '@fortawesome/free-solid-svg-icons'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const normalizeReceiver = (val) => {
   let next = val.replace(/@/g, '')
@@ -14,6 +15,7 @@ const normalizeReceiver = (val) => {
 }
 
 export default function NftDistributePopup({ onClose, onSuccess, aioha, user, contractId, tokenId, balance, collectionInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const [entries, setEntries] = useState([{ to: 'hive:', amount: '1' }])
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState(null)
@@ -72,7 +74,7 @@ export default function NftDistributePopup({ onClose, onSuccess, aioha, user, co
           amount: grouped[recipients[0]],
           data: '',
         }
-        const res = await aioha.vscCallContract(contractId, 'safeTransferFrom', payload, 10000, [], KeyTypes.Active)
+        const res = await callContract(contractId, 'safeTransferFrom', payload, 10000, [], KeyTypes.Active)
         if (res?.success) {
           onSuccess?.()
           onClose()
@@ -80,17 +82,17 @@ export default function NftDistributePopup({ onClose, onSuccess, aioha, user, co
           setError(res?.error || 'Transaction failed')
         }
       } else {
-        // Multiple recipients — use safeBatchTransferFrom per recipient
+        // Multiple recipients — one safeTransferFrom per recipient (single tokenId)
         let allOk = true
         for (const to of recipients) {
           const payload = {
             from: hiveAccount,
             to,
-            ids: tokenId,
-            amounts: `${grouped[to]}`,
+            id: tokenId,
+            amount: grouped[to],
             data: '',
           }
-          const res = await aioha.vscCallContract(contractId, 'safeBatchTransferFrom', payload, 10000, [], KeyTypes.Active)
+          const res = await callContract(contractId, 'safeTransferFrom', payload, 10000, [], KeyTypes.Active)
           if (!res?.success) {
             setError(`Failed for ${to}: ${res?.error || 'Transaction failed'}`)
             allOk = false
@@ -124,7 +126,7 @@ export default function NftDistributePopup({ onClose, onSuccess, aioha, user, co
           padding: '0.4rem 0.5rem',
           border: '1px solid var(--color-primary-darkest)',
         }}>
-          <div style={{ flex: 1 }}>
+          <div style={{ flex: 3 }}>
             <FormField label={`Recipient ${entries.length > 1 ? idx + 1 : ''}`} mandatory>
               {({ labelText }) => (
                 <FloatingLabelInput
@@ -138,7 +140,7 @@ export default function NftDistributePopup({ onClose, onSuccess, aioha, user, co
               )}
             </FormField>
           </div>
-          <div style={{ width: '80px' }}>
+          <div style={{ flex: 1 }}>
             <FormField label="Amount" mandatory>
               {({ labelText }) => (
                 <FloatingLabelInput

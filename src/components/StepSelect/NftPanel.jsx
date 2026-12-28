@@ -4,6 +4,7 @@ import { faRocket, faImage, faWallet, faSpinner, faPaperPlane, faFire, faHammer,
 import { KeyTypes } from '@aioha/aioha'
 import { createClient as createWSClient } from 'graphql-ws'
 import { useAioha } from '@aioha/react-ui'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 import { PopupContext } from '../../popup/context.js'
 import { useNetworkType } from '../terminal/providers/NetworkTypeProvider.jsx'
 import ContractDeployPopup from '../terminal/SubTerminals/ContractDeployPopup.jsx'
@@ -12,7 +13,6 @@ import NftMintPopup from './NftMintPopup.jsx'
 import NftSendPopup from './NftSendPopup.jsx'
 import NftBurnPopup from './NftBurnPopup.jsx'
 import NftHistoryPopup from './NftHistoryPopup.jsx'
-import NftMintBatchPopup from './NftMintBatchPopup.jsx'
 import NftBatchTransferPopup from './NftBatchTransferPopup.jsx'
 import NftBurnBatchPopup from './NftBurnBatchPopup.jsx'
 import NftApprovalPopup from './NftApprovalPopup.jsx'
@@ -431,8 +431,13 @@ export default function NftPanel({ user, isMobile }) {
   const [nftImageUrls, setNftImageUrls] = useState({}) // 'contractId:tokenId' -> image URL
   const [nftNames, setNftNames] = useState({}) // 'contractId:tokenId' -> name string
   const { aioha } = useAioha()
+  const { callContract } = useTrackedContract(aioha)
   const popup = useContext(PopupContext)
   const { networkConfig } = useNetworkType()
+
+  const openNftPopup = useCallback((opts) => {
+    popup?.openPopup?.({ ...opts, confirmOnBackdrop: true })
+  }, [popup])
 
   const hiveAccount = user ? (user.startsWith('hive:') ? user : `hive:${user}`) : null
 
@@ -461,7 +466,7 @@ export default function NftPanel({ user, isMobile }) {
     }
   }, [])
 
-  const loadAll = useCallback(async () => {
+  const loadAll = useCallback(async ({ silent = false } = {}) => {
     if (!user) {
       setUserCollections([])
       setCollectionStates({})
@@ -469,8 +474,10 @@ export default function NftPanel({ user, isMobile }) {
       return
     }
 
-    setLoading(true)
-    setLoadingNfts(true)
+    if (!silent) {
+      setLoading(true)
+      setLoadingNfts(true)
+    }
 
     const codes = await fetchDeployedCodes(networkConfig.contractDeployUrl, 'nft')
     const allContracts = []
@@ -493,7 +500,7 @@ export default function NftPanel({ user, isMobile }) {
     }
 
     setUserCollections(allContracts)
-    setLoading(false)
+    if (!silent) setLoading(false)
 
     // Fetch overviews for all contracts
     const balances = await fetchNftBalances(networkConfig.hasuraHttp, hiveAccount)
@@ -505,12 +512,13 @@ export default function NftPanel({ user, isMobile }) {
       ? await fetchNftOverview(networkConfig.hasuraHttp, allContractIds)
       : []
 
-    // Build state map for collections
+    // Build state map for collections (include balance-only contracts the user holds NFTs in)
+    const creatorById = new Map(allContracts.map((c) => [c.id, c.creator]))
     const states = {}
-    for (const c of allContracts) {
-      const overview = overviews.find((o) => o.contract_id === c.id)
+    for (const contractId of allContractIds) {
+      const overview = overviews.find((o) => o.contract_id === contractId)
       if (overview) {
-        states[c.id] = {
+        states[contractId] = {
           isInit: true,
           name: overview.name || '',
           symbol: overview.symbol || '',
@@ -523,7 +531,7 @@ export default function NftPanel({ user, isMobile }) {
           initTs: overview.init_ts || '',
         }
       } else {
-        states[c.id] = { isInit: false, name: '', symbol: '', baseUri: '', owner: c.creator, paused: false, tokenCount: 0, totalMinted: 0, totalBurned: 0, initTs: '' }
+        states[contractId] = { isInit: false, name: '', symbol: '', baseUri: '', owner: creatorById.get(contractId) || '', paused: false, tokenCount: 0, totalMinted: 0, totalBurned: 0, initTs: '' }
       }
     }
     setCollectionStates(states)
@@ -641,7 +649,7 @@ export default function NftPanel({ user, isMobile }) {
     }
     setMintedTokens(mintRows)
 
-    setLoadingNfts(false)
+    if (!silent) setLoadingNfts(false)
   }, [user, hiveAccount, networkConfig.contractDeployUrl, networkConfig.graphqlEndpoint, networkConfig.hasuraHttp])
 
   // Fetch user's deployed NFT contracts and balances
@@ -659,11 +667,12 @@ export default function NftPanel({ user, isMobile }) {
       ? await fetchNftOverview(networkConfig.hasuraHttp, allContractIds)
       : []
 
+    const creatorById = new Map(userCollections.map((c) => [c.id, c.creator]))
     const states = {}
-    for (const c of userCollections) {
-      const overview = overviews.find((o) => o.contract_id === c.id)
+    for (const contractId of allContractIds) {
+      const overview = overviews.find((o) => o.contract_id === contractId)
       if (overview) {
-        states[c.id] = {
+        states[contractId] = {
           isInit: true,
           name: overview.name || '',
           symbol: overview.symbol || '',
@@ -676,7 +685,7 @@ export default function NftPanel({ user, isMobile }) {
           initTs: overview.init_ts || '',
         }
       } else {
-        states[c.id] = { isInit: false, name: '', symbol: '', baseUri: '', owner: c.creator, paused: false, tokenCount: 0, totalMinted: 0, totalBurned: 0, initTs: '' }
+        states[contractId] = { isInit: false, name: '', symbol: '', baseUri: '', owner: creatorById.get(contractId) || '', paused: false, tokenCount: 0, totalMinted: 0, totalBurned: 0, initTs: '' }
       }
     }
     setCollectionStates(states)
@@ -892,7 +901,7 @@ export default function NftPanel({ user, isMobile }) {
         for await (const _ of sub) {
           if (cancelled) break
           if (isFirst) { isFirst = false; continue }
-          loadAll()
+          loadAll({ silent: true })
         }
       } catch { /* ignore */ }
     }
@@ -910,13 +919,13 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleDeployClick = useCallback(() => {
     if (!user) {
-      popup?.openPopup?.({ title: 'Login required', body: 'Please connect your account to deploy an NFT contract.' })
+      openNftPopup({ title: 'Login required', body: 'Please connect your account to deploy an NFT contract.' })
       return
     }
     const capturedAioha = aioha
     const capturedUser = user
     const deployState = { isProcessing: false }
-    popup?.openPopup?.({
+    openNftPopup({
       title: 'Deploy NFT Contract',
       body: () => (
         <ContractDeployPopup
@@ -941,7 +950,7 @@ export default function NftPanel({ user, isMobile }) {
                 deployPollRef.current = null
                 return
               }
-              loadAll()
+              loadAll({ silent: true })
             }, 5000)
             loadAll()
           }}
@@ -954,7 +963,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleInitClick = useCallback((contractId) => {
     const contract = userCollections.find((c) => c.id === contractId)
-    popup?.openPopup?.({
+    openNftPopup({
       title: 'Initialize NFT Collection',
       body: () => (
         <NftInitPopup
@@ -972,7 +981,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleMintClick = useCallback((contractId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Mint — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftMintPopup
@@ -991,7 +1000,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleMintMoreClick = useCallback((contractId, tokenId, isEditioned) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Mint — ${state?.symbol || 'NFT'} — ${tokenId}`,
       body: () => (
         <NftMintPopup
@@ -1012,7 +1021,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleSendClick = useCallback((contractId, tokenId, balance, isUnique) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Send — ${state?.symbol || 'NFT'} #${tokenId}`,
       body: () => (
         <NftSendPopup
@@ -1033,7 +1042,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleDistributeClick = useCallback((contractId, tokenId, balance) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Distribute — ${state?.symbol || 'NFT'} #${tokenId}`,
       body: () => (
         <NftDistributePopup
@@ -1053,7 +1062,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleBurnClick = useCallback((contractId, tokenId, balance, isUnique) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Burn — ${state?.symbol || 'NFT'} #${tokenId}`,
       body: () => (
         <NftBurnPopup
@@ -1074,7 +1083,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleHistoryClick = useCallback((contractId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `History — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftHistoryPopup
@@ -1126,7 +1135,7 @@ export default function NftPanel({ user, isMobile }) {
     )
 
     const iconUrl = collectionMetadata[contractId]?.icon || null
-    popup?.openPopup?.({
+    openNftPopup({
       title: `${info.symbol || '???'} — Collection Info`,
       body: () => (
         <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '60vh', overflowY: 'auto', fontSize: 'var(--font-size-base)' }}>
@@ -1257,7 +1266,7 @@ export default function NftPanel({ user, isMobile }) {
       </table>
     )
 
-    popup?.openPopup?.({
+    openNftPopup({
       title: `${state.symbol || '???'} — ${nft.tokenId}`,
       body: () => (
           <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '60vh', overflowY: 'auto', fontSize: 'var(--font-size-base)', paddingLeft: '0.5rem', paddingRight: '0.5rem' }}>
@@ -1352,40 +1361,21 @@ export default function NftPanel({ user, isMobile }) {
   const handlePauseToggle = useCallback(async (contractId, isPaused) => {
     const action = isPaused ? 'unpause' : 'pause'
     try {
-      const res = await aioha.vscCallContract(contractId, action, {}, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, action, {}, 10000, [], KeyTypes.Active)
       if (res?.success) {
         refreshStates()
       } else {
-        popup?.openPopup?.({ title: 'Error', body: res?.error || `Failed to ${action}` })
+        openNftPopup({ title: 'Error', body: res?.error || `Failed to ${action}` })
       }
     } catch (err) {
-      popup?.openPopup?.({ title: 'Error', body: err.message || `Failed to ${action}` })
+      openNftPopup({ title: 'Error', body: err.message || `Failed to ${action}` })
     }
   }, [aioha, popup, refreshStates])
-
-  const handleMintBatchClick = useCallback((contractId) => {
-    const state = collectionStates[contractId]
-    popup?.openPopup?.({
-      title: `Mint Batch — ${state?.symbol || 'NFT'}`,
-      body: () => (
-        <NftMintBatchPopup
-          onClose={() => popup?.closePopup?.()}
-          onSuccess={refreshStates}
-          aioha={aioha}
-          user={user}
-          contractId={contractId}
-          collectionInfo={state}
-          hasuraHttp={networkConfig.hasuraHttp}
-        />
-      ),
-      width: '35vw',
-    })
-  }, [user, aioha, popup, collectionStates, refreshStates])
 
   const handleBatchTransferClick = useCallback((contractId, filteredNfts) => {
     const state = collectionStates[contractId]
     const nftsForCollection = filteredNfts || userNfts.filter((n) => n.contractId === contractId)
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Batch Transfer — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftBatchTransferPopup
@@ -1407,7 +1397,7 @@ export default function NftPanel({ user, isMobile }) {
   const handleBurnBatchClick = useCallback((contractId, filteredNfts) => {
     const state = collectionStates[contractId]
     const nftsForCollection = filteredNfts || userNfts.filter((n) => n.contractId === contractId)
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Batch Burn — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftBurnBatchPopup
@@ -1428,7 +1418,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleApprovalClick = useCallback((contractId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Approval — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftApprovalPopup
@@ -1445,7 +1435,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleSetUriClick = useCallback((contractId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Set Token URI — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftSetUriPopup
@@ -1462,7 +1452,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleSetBaseUriClick = useCallback((contractId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Set Base URI — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftSetBaseUriPopup
@@ -1479,7 +1469,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleSetPropertiesClick = useCallback((contractId, tokenId, templateId, hasProperties) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Set Properties — ${state?.symbol || 'NFT'} #${tokenId}`,
       body: () => (
         <NftSetPropertiesPopup
@@ -1500,7 +1490,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleChangeOwnerClick = useCallback((contractId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Transfer Ownership — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftChangeOwnerPopup
@@ -1517,7 +1507,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleMintSeriesClick = useCallback((contractId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Mint Series — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftMintSeriesPopup
@@ -1534,29 +1524,9 @@ export default function NftPanel({ user, isMobile }) {
     })
   }, [user, aioha, popup, collectionStates, refreshStates])
 
-  const handleMintBatchForTemplate = useCallback((contractId, templateTokenId) => {
-    const state = collectionStates[contractId]
-    popup?.openPopup?.({
-      title: `Mint Batch — ${state?.symbol || 'NFT'} — ${templateTokenId}`,
-      body: () => (
-        <NftMintBatchPopup
-          onClose={() => popup?.closePopup?.()}
-          onSuccess={refreshStates}
-          aioha={aioha}
-          user={user}
-          contractId={contractId}
-          collectionInfo={state}
-          hasuraHttp={networkConfig.hasuraHttp}
-          initialTemplateId={templateTokenId}
-        />
-      ),
-      width: '35vw',
-    })
-  }, [user, aioha, popup, collectionStates, refreshStates])
-
   const handleMintSeriesForTemplate = useCallback((contractId, templateTokenId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Mint Series — ${state?.symbol || 'NFT'} — ${templateTokenId}`,
       body: () => (
         <NftMintSeriesPopup
@@ -1574,9 +1544,9 @@ export default function NftPanel({ user, isMobile }) {
     })
   }, [user, aioha, popup, collectionStates, refreshStates])
 
-  const handleTokenApproveClick = useCallback((contractId) => {
+  const handleTokenApproveClick = useCallback((contractId, initialTokenId, maxAmount, isUnique) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Token Approval — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftTokenApprovePopup
@@ -1585,6 +1555,9 @@ export default function NftPanel({ user, isMobile }) {
           aioha={aioha}
           contractId={contractId}
           collectionInfo={state}
+          initialTokenId={initialTokenId}
+          maxAmount={maxAmount}
+          isUnique={isUnique}
         />
       ),
       width: '35vw',
@@ -1593,7 +1566,7 @@ export default function NftPanel({ user, isMobile }) {
 
   const handleSetCollectionMetadataClick = useCallback((contractId) => {
     const state = collectionStates[contractId]
-    popup?.openPopup?.({
+    openNftPopup({
       title: `Collection Metadata — ${state?.symbol || 'NFT'}`,
       body: () => (
         <NftSetCollectionMetadataPopup
@@ -1866,7 +1839,7 @@ export default function NftPanel({ user, isMobile }) {
               ...(!n.isUnique ? [{ label: 'Distribute', icon: faBoxesStacked, onClick: () => handleDistributeClick(n.contractId, n.tokenId, n.balance), disabled: n.paused || n.soulbound }] : []),
               { label: 'Burn', icon: faFire, onClick: () => handleBurnClick(n.contractId, n.tokenId, n.balance, n.isUnique), disabled: n.paused },
               { label: 'Approve Operator', icon: faHandshake, onClick: () => handleApprovalClick(n.contractId) },
-              { label: 'Approve Token', icon: faKey, onClick: () => handleTokenApproveClick(n.contractId) },
+              { label: 'Approve Token', icon: faKey, onClick: () => handleTokenApproveClick(n.contractId, n.tokenId, n.balance, n.isUnique) },
               { label: 'History', icon: faClockRotateLeft, onClick: () => handleHistoryClick(n.contractId) },
             ]} />
           </div>
@@ -1876,14 +1849,19 @@ export default function NftPanel({ user, isMobile }) {
           }}>
             <NftImage src={imgSrc} mode="tile" />
           </div>
-          <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', wordBreak: 'break-all', width: '100%' }}>
+          <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={displayName}>
             {displayName}
           </div>
+          {nftNames[`${n.contractId}:${n.tokenId}`] && (
+            <div style={{ color: 'var(--color-primary)', fontSize: 'calc(var(--font-size-base) * 0.75)', textAlign: 'center', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={n.tokenId}>
+              {n.tokenId}
+            </div>
+          )}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', fontSize: 'calc(var(--font-size-base) * 0.75)' }}>
-            <span style={{ color: 'var(--color-primary-darker)' }}>
+            <span style={{ color: 'var(--color-primary-lightest)' }}>
               {n.isUnique ? 'Unique' : `Editioned (${n.balance}/${n.maxSupply || n.supply})`}
             </span>
-            <span style={{ color: 'var(--color-primary-darker)' }}>
+            <span style={{ color: 'var(--color-primary-lightest)' }}>
               {n.symbol}
             </span>
           </div>
@@ -2052,7 +2030,7 @@ export default function NftPanel({ user, isMobile }) {
                         <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', wordBreak: 'break-all', width: '100%' }}>
                           {item.tplName}
                         </div>
-                        <div style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary-darker)' }}>
+                        <div style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary-lightest)' }}>
                           {item.children.length} NFT{item.children.length !== 1 ? 's' : ''}
                         </div>
                       </div>
@@ -2293,7 +2271,7 @@ export default function NftPanel({ user, isMobile }) {
                           ...(!n.isUnique ? [{ label: 'Distribute', icon: faBoxesStacked, onClick: () => handleDistributeClick(n.contractId, n.tokenId, n.balance), disabled: n.paused || n.soulbound }] : []),
                           { label: 'Burn', icon: faFire, onClick: () => handleBurnClick(n.contractId, n.tokenId, n.balance, n.isUnique), disabled: n.paused },
                           { label: 'Approve Operator', icon: faHandshake, onClick: () => handleApprovalClick(n.contractId) },
-                          { label: 'Approve Token', icon: faKey, onClick: () => handleTokenApproveClick(n.contractId) },
+                          { label: 'Approve Token', icon: faKey, onClick: () => handleTokenApproveClick(n.contractId, n.tokenId, n.balance, n.isUnique) },
                           { label: 'History', icon: faClockRotateLeft, onClick: () => handleHistoryClick(n.contractId) },
                         ]} />
                       ),
@@ -2467,7 +2445,6 @@ export default function NftPanel({ user, isMobile }) {
       }
       return <TokenActionMenu items={[
         { label: 'Mint', icon: faHammer, onClick: () => handleMintClick(contractId), disabled: state.paused },
-        { label: 'Mint Batch', icon: faLayerGroup, onClick: () => handleMintBatchClick(contractId), disabled: state.paused },
         { label: 'Mint Series', icon: faListOl, onClick: () => handleMintSeriesClick(contractId), disabled: state.paused },
         { label: 'Set Base URI', icon: faGlobe, onClick: () => handleSetBaseUriClick(contractId) },
         { label: 'Set Collection Metadata', icon: faFileLines, onClick: () => handleSetCollectionMetadataClick(contractId) },
@@ -2508,6 +2485,7 @@ export default function NftPanel({ user, isMobile }) {
             <TokenActionMenu items={[
               { label: 'Mint', icon: faHammer, onClick: () => handleMintMoreClick(m.contractId, m.tokenId, !m.isUnique), disabled: m.paused || m.isUnique },
               { label: 'Send', icon: faPaperPlane, onClick: () => handleSendClick(m.contractId, m.tokenId, m.balance || m.supply, m.isUnique), disabled: m.paused || (m.tokenId === m.templateId) },
+              ...(!m.isUnique ? [{ label: 'Distribute', icon: faBoxesStacked, onClick: () => handleDistributeClick(m.contractId, m.tokenId, m.balance || m.supply), disabled: m.paused || (m.tokenId === m.templateId) }] : []),
               { label: 'Set Properties', icon: faTags, onClick: () => handleSetPropertiesClick(m.contractId, m.tokenId, m.templateId, m.hasProperties) },
               { label: 'Set Token URI', icon: faLink, onClick: () => handleSetUriClick(m.contractId) },
               { label: 'History', icon: faClockRotateLeft, onClick: () => handleHistoryClick(m.contractId) },
@@ -2791,6 +2769,7 @@ export default function NftPanel({ user, isMobile }) {
                   <TokenActionMenu items={[
                     { label: 'Mint', icon: faHammer, onClick: () => handleMintMoreClick(m.contractId, m.tokenId, !m.isUnique), disabled: m.paused || m.isUnique },
                     { label: 'Send', icon: faPaperPlane, onClick: () => handleSendClick(m.contractId, m.tokenId, m.balance || m.supply, m.isUnique), disabled: m.paused || isTemplate },
+                    ...(!m.isUnique ? [{ label: 'Distribute', icon: faBoxesStacked, onClick: () => handleDistributeClick(m.contractId, m.tokenId, m.balance || m.supply), disabled: m.paused || isTemplate }] : []),
                     { label: 'Burn', icon: faFire, onClick: () => handleBurnClick(m.contractId, m.tokenId, m.balance || m.supply, m.isUnique), disabled: m.paused },
                     { label: 'Set Properties', icon: faTags, onClick: () => handleSetPropertiesClick(m.contractId, m.tokenId, m.templateId, m.hasProperties) },
                     { label: 'Set Token URI', icon: faLink, onClick: () => handleSetUriClick(m.contractId) },
@@ -2803,14 +2782,26 @@ export default function NftPanel({ user, isMobile }) {
                 }}>
                   <NftImage src={imgSrc} mode="tile" />
                 </div>
-                <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', wordBreak: 'break-all', width: '100%' }}>
-                  {m.tokenId}
-                </div>
+                {(() => {
+                  const mName = nftNames[`${m.contractId}:${m.tokenId}`]
+                  return (
+                    <>
+                      <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={mName || m.tokenId}>
+                        {mName || m.tokenId}
+                      </div>
+                      {mName && (
+                        <div style={{ color: 'var(--color-primary)', fontSize: 'calc(var(--font-size-base) * 0.75)', textAlign: 'center', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={m.tokenId}>
+                          {m.tokenId}
+                        </div>
+                      )}
+                    </>
+                  )
+                })()}
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', fontSize: 'calc(var(--font-size-base) * 0.75)' }}>
-                  <span style={{ color: 'var(--color-primary-darker)' }}>
+                  <span style={{ color: 'var(--color-primary-lightest)' }}>
                     {m.isUnique ? 'Unique' : `Editioned (${m.supply}/${m.maxSupply || m.supply})`}
                   </span>
-                  <span style={{ color: 'var(--color-primary-darker)' }}>
+                  <span style={{ color: 'var(--color-primary-lightest)' }}>
                     {m.symbol}
                   </span>
                 </div>
@@ -2987,7 +2978,7 @@ export default function NftPanel({ user, isMobile }) {
                           <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', wordBreak: 'break-all', width: '100%' }}>
                             {tplId}
                           </div>
-                          <div style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary-darker)' }}>
+                          <div style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary-lightest)' }}>
                             Template · {childCount} child{childCount !== 1 ? 'ren' : ''}
                           </div>
                         </div>

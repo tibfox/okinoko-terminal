@@ -93,7 +93,7 @@ export default function ContractGrid({
           margin: 'auto 0',
         }}
       >
-      {contracts.map((c) => {
+      {contracts.filter(c => !c.visibleTo || c.visibleTo.includes(user)).map((c) => {
         const isSelected = contractId === c.vscId
         return (
           <button

@@ -15,7 +15,7 @@ export function PopupProvider({ children }) {
   // Keep a ref to the current popup for closePopup to access without re-creating the callback
   popupRef.current = popup;
 
-  const openPopup = useCallback(({ title, body, width, onClose, confirmClose }) => {
+  const openPopup = useCallback(({ title, body, width, onClose, confirmClose, confirmOnBackdrop }) => {
     setPopup({
       title,
       body,
@@ -23,6 +23,7 @@ export function PopupProvider({ children }) {
       showCloseButton: true,
       onClose,
       confirmClose, // Function that returns true if close should be confirmed, or a string message
+      confirmOnBackdrop, // If true, backdrop click shows a confirm dialog
     })
     setPosition({ x: 0, y: 0 }); // Reset position when opening new popup
   }, [])
@@ -45,6 +46,16 @@ export function PopupProvider({ children }) {
     currentPopup?.onClose?.()
     setPopup(null)
   }, []);
+
+  const closeFromBackdrop = useCallback(() => {
+    const currentPopup = popupRef.current
+    if (currentPopup?.confirmOnBackdrop) {
+      if (!window.confirm('Are you sure you want to close? Your changes will be lost.')) {
+        return
+      }
+    }
+    closePopup()
+  }, [closePopup]);
 // 🔁 Re-render the overlay every second while a popup is open
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -106,7 +117,7 @@ export function PopupProvider({ children }) {
             alignItems: "center",
             padding: "20px",
           }}
-          onClick={closePopup}
+          onClick={closeFromBackdrop}
         >
           <div
             style={{

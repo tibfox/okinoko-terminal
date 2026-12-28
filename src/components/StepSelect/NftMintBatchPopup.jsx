@@ -5,6 +5,7 @@ import FormField from '../common/FormField.jsx'
 import NeonSwitch from '../common/NeonSwitch.jsx'
 import NftPropertiesInput from '../common/NftPropertiesInput.jsx'
 import { MAX_TOKEN_ID_LEN, validateTokenId, validateAddress } from '../../lib/nftValidation.js'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 function generateRandomId() {
@@ -96,6 +97,7 @@ async function findExistingChildren(hasuraHttp, contractId, prefix, suffix) {
 }
 
 export default function NftMintBatchPopup({ onClose, onSuccess, aioha, user, contractId, collectionInfo, hasuraHttp, initialTemplateId }) {
+  const { callContract } = useTrackedContract(aioha)
   const defaultTo = user ? (user.startsWith('hive:') ? user : `hive:${user}`) : 'hive:'
   const [to, setTo] = useState(defaultTo)
   const [templateId, setTemplateId] = useState(initialTemplateId || '')
@@ -240,7 +242,7 @@ export default function NftMintBatchPopup({ onClose, onSuccess, aioha, user, con
         }
       }
 
-      const res = await aioha.vscCallContract(contractId, 'mintBatch', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'mintBatch', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()

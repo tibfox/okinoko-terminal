@@ -1,8 +1,10 @@
 import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import NftImage from '../common/NftImage.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 export default function NftBurnBatchPopup({ onClose, onSuccess, aioha, user, contractId, userNfts, collectionInfo, nftImageUrls, baseUri }) {
+  const { callContract } = useTrackedContract(aioha)
   const hiveAccount = user ? (user.startsWith('hive:') ? user : `hive:${user}`) : ''
   const [selected, setSelected] = useState(() =>
     (userNfts || []).map((n) => ({
@@ -44,8 +46,8 @@ export default function NftBurnBatchPopup({ onClose, onSuccess, aioha, user, con
     setError(null)
 
     try {
-      const ids = checkedEntries.map((e) => e.tokenId).join(',')
-      const amounts = checkedEntries.map((e) => parseInt(e.amount, 10)).join(',')
+      const ids = checkedEntries.map((e) => e.tokenId)
+      const amounts = checkedEntries.map((e) => parseInt(e.amount, 10))
 
       const payload = {
         from: hiveAccount,
@@ -53,7 +55,7 @@ export default function NftBurnBatchPopup({ onClose, onSuccess, aioha, user, con
         amounts,
       }
 
-      const res = await aioha.vscCallContract(contractId, 'burnBatch', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'burnBatch', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()

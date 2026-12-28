@@ -4,8 +4,10 @@ import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
 import NeonSwitch from '../common/NeonSwitch.jsx'
 import { MAX_NAME_LEN, MAX_SYMBOL_LEN, MAX_URI_LEN } from '../../lib/nftValidation.js'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 export default function NftInitPopup({ onClose, onSuccess, aioha, user, contractId, defaultName }) {
+  const { callContract } = useTrackedContract(aioha)
   const [name, setName] = useState(defaultName || '')
   const [symbol, setSymbol] = useState('')
   const [baseUri, setBaseUri] = useState('')
@@ -79,7 +81,7 @@ export default function NftInitPopup({ onClose, onSuccess, aioha, user, contract
         if (Object.keys(meta).length > 0) payload.metadata = JSON.stringify(meta)
       }
 
-      const res = await aioha.vscCallContract(contractId, 'init', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'init', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()
@@ -172,10 +174,10 @@ export default function NftInitPopup({ onClose, onSuccess, aioha, user, contract
                   value={metadataJson}
                   onChange={(e) => setMetadataJson(e.target.value)}
                   spellcheck={false}
+                  rows={Math.max(3, (metadataJson || '').split('\n').length)}
                   className="floating-label-input__field"
                   style={{
                     width: '100%',
-                    minHeight: '100px',
                     background: '#000',
                     color: 'var(--color-primary)',
                     fontFamily: 'monospace',

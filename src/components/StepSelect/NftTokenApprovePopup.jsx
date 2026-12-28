@@ -3,6 +3,7 @@ import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
 import { MAX_ADDRESS_LEN, MAX_TOKEN_ID_LEN, validateAddress, validateTokenId } from '../../lib/nftValidation.js'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const normalizeReceiver = (val) => {
   let next = val.replace(/@/g, '')
@@ -12,12 +13,16 @@ const normalizeReceiver = (val) => {
   return next
 }
 
-export default function NftTokenApprovePopup({ onClose, onSuccess, aioha, contractId, collectionInfo }) {
+export default function NftTokenApprovePopup({ onClose, onSuccess, aioha, contractId, collectionInfo, initialTokenId, maxAmount, isUnique }) {
+  const { callContract } = useTrackedContract(aioha)
   const [spender, setSpender] = useState('hive:')
-  const [tokenId, setTokenId] = useState('')
+  const [tokenId, setTokenId] = useState(initialTokenId || '')
   const [amount, setAmount] = useState('1')
+  const showAmount = !isUnique
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState(null)
+
+  const effectiveMax = (initialTokenId && tokenId.trim() === initialTokenId && Number.isFinite(maxAmount)) ? maxAmount : null
 
   const spenderError = useMemo(() => {
     const trimmed = spender.trim()
@@ -36,14 +41,23 @@ export default function NftTokenApprovePopup({ onClose, onSuccess, aioha, contra
     return isNaN(n) || n < 0 ? null : n
   }, [amount])
 
+  const amountError = useMemo(() => {
+    if (parsedAmount === null) return null
+    if (effectiveMax !== null && parsedAmount > effectiveMax) {
+      return `You only hold ${effectiveMax}`
+    }
+    return null
+  }, [parsedAmount, effectiveMax])
+
   const isValid = useMemo(() => {
     const name = spender.startsWith('hive:') ? spender.slice(5) : spender
     if (!name.trim() || name.length < 3) return false
     if (!tokenId.trim()) return false
     if (spenderError || tokenIdError) return false
     if (parsedAmount === null) return false
+    if (amountError) return false
     return true
-  }, [spender, tokenId, parsedAmount, spenderError, tokenIdError])
+  }, [spender, tokenId, parsedAmount, spenderError, tokenIdError, amountError])
 
   const handleSubmit = async () => {
     if (!isValid || isProcessing) return
@@ -57,7 +71,7 @@ export default function NftTokenApprovePopup({ onClose, onSuccess, aioha, contra
         amount: parsedAmount,
       }
 
-      const res = await aioha.vscCallContract(contractId, 'approve', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'approve', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()
@@ -97,11 +111,16 @@ export default function NftTokenApprovePopup({ onClose, onSuccess, aioha, contra
         )}
       </FormField>
 
-      <FormField label="Amount" mandatory hintText="Number of tokens the spender is allowed to transfer. Set to 0 to revoke.">
-        {({ labelText }) => (
-          <FloatingLabelInput label={labelText} type="number" min="0" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: '100%' }} />
-        )}
-      </FormField>
+      {showAmount && (
+        <FormField label="Amount" mandatory hintText={`Number of tokens the spender is allowed to transfer. Set to 0 to revoke.${effectiveMax !== null ? ` You hold ${effectiveMax}.` : ''}`}>
+          {({ labelText }) => (
+            <>
+              <FloatingLabelInput label={labelText} type="number" min="0" max={effectiveMax !== null ? effectiveMax : undefined} value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: '100%' }} />
+              {amountError && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>{amountError}</div>}
+            </>
+          )}
+        </FormField>
+      )}
 
       {error && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', padding: '0.25rem 0' }}>{error}</div>}
 

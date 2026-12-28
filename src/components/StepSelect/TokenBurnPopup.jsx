@@ -2,6 +2,7 @@ import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 function formatTokenBalance(balance, decimals) {
   if (!balance) return '0'
@@ -11,6 +12,7 @@ function formatTokenBalance(balance, decimals) {
 }
 
 export default function TokenBurnPopup({ onClose, onSuccess, aioha, user, contractId, tokenInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const decimals = tokenInfo?.decimals || 0
   const maxBalance = tokenInfo?.balance || 0
   const maxDisplay = formatTokenBalance(maxBalance, decimals)
@@ -63,10 +65,10 @@ export default function TokenBurnPopup({ onClose, onSuccess, aioha, user, contra
     setError(null)
 
     try {
-      const res = await aioha.vscCallContract(
+      const res = await callContract(
         contractId,
         'burn',
-        { amount: rawAmount },
+        { amount: String(rawAmount) },
         10000,
         [],
         KeyTypes.Active,

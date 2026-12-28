@@ -2,8 +2,10 @@ import { useState, useMemo, useEffect } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 export default function TokenInitPopup({ onClose, onSuccess, aioha, user, contractId, defaultName }) {
+  const { callContract } = useTrackedContract(aioha)
   const [name, setName] = useState(defaultName || '')
   const [symbol, setSymbol] = useState('')
   const [decimals, setDecimals] = useState('0')
@@ -59,10 +61,10 @@ export default function TokenInitPopup({ onClose, onSuccess, aioha, user, contra
         name: name.trim(),
         symbol: symbol.trim(),
         decimals: parsedDecimals,
-        maxSupply: rawMaxSupply,
+        maxSupply: String(rawMaxSupply),
       }
 
-      const res = await aioha.vscCallContract(
+      const res = await callContract(
         contractId,
         'init',
         payload,

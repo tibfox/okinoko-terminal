@@ -2,6 +2,7 @@ import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 function formatTokenBalance(balance, decimals) {
   if (!balance) return '0'
@@ -19,6 +20,7 @@ const normalizeAccount = (val) => {
 }
 
 export default function TokenTransferFromPopup({ onClose, onSuccess, aioha, user, contractId, tokenInfo, defaultFrom }) {
+  const { callContract } = useTrackedContract(aioha)
   const decimals = tokenInfo?.decimals || 0
   const smallestUnit = decimals > 0 ? (1 / (10 ** decimals)).toFixed(decimals) : '1'
 
@@ -52,10 +54,10 @@ export default function TokenTransferFromPopup({ onClose, onSuccess, aioha, user
     setError(null)
 
     try {
-      const res = await aioha.vscCallContract(
+      const res = await callContract(
         contractId,
         'transferFrom',
-        { from, to, amount: rawAmount },
+        { from, to, amount: String(rawAmount) },
         10000,
         [],
         KeyTypes.Active,

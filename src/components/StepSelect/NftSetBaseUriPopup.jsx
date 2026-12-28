@@ -3,8 +3,10 @@ import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
 import { MAX_URI_LEN } from '../../lib/nftValidation.js'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 export default function NftSetBaseUriPopup({ onClose, onSuccess, aioha, contractId, collectionInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const [baseUri, setBaseUri] = useState(collectionInfo?.baseUri || '')
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState(null)
@@ -31,7 +33,7 @@ export default function NftSetBaseUriPopup({ onClose, onSuccess, aioha, contract
     try {
       const payload = { baseUri: baseUri.trim() }
 
-      const res = await aioha.vscCallContract(contractId, 'setBaseURI', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'setBaseURI', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()

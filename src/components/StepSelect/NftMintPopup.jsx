@@ -5,6 +5,7 @@ import FormField from '../common/FormField.jsx'
 import NeonSwitch from '../common/NeonSwitch.jsx'
 import NftPropertiesInput from '../common/NftPropertiesInput.jsx'
 import { MAX_TOKEN_ID_LEN, validateTokenId, validateAddress } from '../../lib/nftValidation.js'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 function generateRandomId() {
@@ -64,6 +65,7 @@ async function checkTokenIdExists(hasuraHttp, contractId, tokenId) {
 }
 
 export default function NftMintPopup({ onClose, onSuccess, aioha, user, contractId, collectionInfo, hasuraHttp, initialTokenId, initialEditioned }) {
+  const { callContract } = useTrackedContract(aioha)
   const defaultTo = user ? (user.startsWith('hive:') ? user : `hive:${user}`) : 'hive:'
   const [to, setTo] = useState(defaultTo)
   const [tokenId, setTokenId] = useState(initialTokenId || '')
@@ -188,7 +190,7 @@ export default function NftMintPopup({ onClose, onSuccess, aioha, user, contract
         if (propertiesTemplate.trim()) payload.propertiesTemplate = propertiesTemplate.trim()
       }
 
-      const res = await aioha.vscCallContract(contractId, 'mint', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'mint', payload, 100000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()

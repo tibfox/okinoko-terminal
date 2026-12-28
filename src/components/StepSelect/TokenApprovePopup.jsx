@@ -2,6 +2,7 @@ import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const normalizeReceiver = (val) => {
   let next = val.replace(/@/g, '')
@@ -12,6 +13,7 @@ const normalizeReceiver = (val) => {
 }
 
 export default function TokenApprovePopup({ onClose, onSuccess, aioha, user, contractId, tokenInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const decimals = tokenInfo?.decimals || 0
   const smallestUnit = decimals > 0 ? (1 / (10 ** decimals)).toFixed(decimals) : '1'
 
@@ -58,10 +60,10 @@ export default function TokenApprovePopup({ onClose, onSuccess, aioha, user, con
     setError(null)
 
     try {
-      const res = await aioha.vscCallContract(
+      const res = await callContract(
         contractId,
         'approve',
-        { spender, amount: rawAmount },
+        { spender, amount: String(rawAmount) },
         10000,
         [],
         KeyTypes.Active,

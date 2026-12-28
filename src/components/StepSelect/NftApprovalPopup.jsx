@@ -3,6 +3,7 @@ import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
 import NeonSwitch from '../common/NeonSwitch.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const normalizeReceiver = (val) => {
   let next = val.replace(/@/g, '')
@@ -13,6 +14,7 @@ const normalizeReceiver = (val) => {
 }
 
 export default function NftApprovalPopup({ onClose, onSuccess, aioha, contractId, collectionInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const [operator, setOperator] = useState('hive:')
   const [approved, setApproved] = useState(true)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -34,7 +36,7 @@ export default function NftApprovalPopup({ onClose, onSuccess, aioha, contractId
         approved,
       }
 
-      const res = await aioha.vscCallContract(contractId, 'setApprovalForAll', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'setApprovalForAll', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()
@@ -54,6 +56,16 @@ export default function NftApprovalPopup({ onClose, onSuccess, aioha, contractId
     <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '60vh', overflowY: 'auto' }}>
       <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', marginBottom: '0.25rem' }}>
         {collectionInfo?.symbol || '???'} — Operator Approval
+      </div>
+      <div style={{
+        fontSize: 'var(--font-size-base)',
+        color: 'var(--color-primary-lightest)',
+        border: '1px solid var(--color-primary-darkest)',
+        padding: '0.5rem 0.75rem',
+        marginBottom: '0.5rem',
+        background: 'rgba(0, 0, 0, 0.3)',
+      }}>
+        Heads up: approving an operator grants them permission to transfer <strong>all</strong> of your NFTs in this collection ({collectionInfo?.symbol || '???'}), not just one token.
       </div>
 
       <FormField label="Operator" mandatory hintText="The Hive account to grant or revoke transfer permissions.">

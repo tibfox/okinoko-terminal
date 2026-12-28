@@ -1,8 +1,10 @@
 import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 export default function NftSetCollectionMetadataPopup({ onClose, onSuccess, aioha, contractId, collectionInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const [metadata, setMetadata] = useState('')
   const [jsonError, setJsonError] = useState(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -40,7 +42,7 @@ export default function NftSetCollectionMetadataPopup({ onClose, onSuccess, aioh
         metadata: typeof parsedMetadata === 'object' ? JSON.stringify(parsedMetadata) : metadata.trim(),
       }
 
-      const res = await aioha.vscCallContract(contractId, 'setCollectionMetadata', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'setCollectionMetadata', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()
@@ -71,10 +73,10 @@ export default function NftSetCollectionMetadataPopup({ onClose, onSuccess, aioh
                 value={metadata}
                 onChange={(e) => setMetadata(e.target.value)}
                 spellcheck={false}
+                rows={Math.max(3, (metadata || '').split('\n').length)}
                 className="floating-label-input__field"
                 style={{
                   width: '100%',
-                  minHeight: '120px',
                   background: '#000',
                   color: 'var(--color-primary)',
                   fontFamily: 'monospace',

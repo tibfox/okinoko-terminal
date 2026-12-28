@@ -1,0 +1,343 @@
+{
+  "name": "Ōkinoko Sabu (Subscriptions)",
+  "id": 10,
+  "sortIndex": 10,
+  "vscId": "vsc1BpkPNtC1pBLhxtNn4uE3QkLhudoyzAiXUi",
+  "testnetVscId": "vsc1BWRokrGnCw2J83WtDwM61SgCQ8NCNvTGQB",
+  "owner": "tibfox.vsc",
+  "visibleTo": ["tibfox", "tibfox.vsc", "threespeak-pro", "threespeak-pro.vsc"],
+  "deployedOn": "2026-04-06T00:00:00",
+  "verifiedOn": "2026-04-06T00:00:00",
+  "description": "Decentralized subscription management. Providers create one-time or recurring offers. Subscribers prepay balances for automatic billing. Supports daily, monthly, quarterly, semi-annual, and yearly intervals.",
+  "icon": "faRepeat",
+  "kanji": "定期",
+  "functions": [
+    {
+      "name": "create_offer",
+      "friendlyName": "Create Offer",
+      "description": "Create a new one-time purchase or subscription offer.\nFormat: name|type|pricing|asset|description\n\nType: 'one_time' or 'subscription'\nPricing: single price for one-time (e.g. 25.000), or intervals for subscription (e.g. daily=1.000,monthly=5.000,semi_annual=25.000,yearly=50.000)\nAsset: 'hive' or 'hbd'",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer Name",
+          "payloadName": "name",
+          "type": "string",
+          "mandatory": true,
+          "hintText": "1-100 characters",
+          "sortIndex": 1
+        },
+        {
+          "name": "Type",
+          "payloadName": "type",
+          "type": "string",
+          "mandatory": true,
+          "hintText": "one_time or subscription",
+          "sortIndex": 2
+        },
+        {
+          "name": "Pricing",
+          "payloadName": "pricing",
+          "type": "string",
+          "mandatory": true,
+          "hintText": "e.g. 25.000 or daily=1.000,monthly=5.000,semi_annual=25.000,yearly=50.000",
+          "sortIndex": 3
+        },
+        {
+          "name": "Asset",
+          "payloadName": "asset",
+          "type": "string",
+          "mandatory": true,
+          "hintText": "hive or hbd",
+          "sortIndex": 4
+        },
+        {
+          "name": "Description",
+          "payloadName": "description",
+          "type": "string",
+          "mandatory": true,
+          "hintText": "1-500 characters",
+          "sortIndex": 5
+        }
+      ],
+      "hintText": "",
+      "groupHeader": "Provider Actions"
+    },
+    {
+      "name": "change_offer_description",
+      "friendlyName": "Change Description",
+      "description": "Update the description of an existing offer. Only the provider can do this.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        },
+        {
+          "name": "New Description",
+          "payloadName": "description",
+          "type": "string",
+          "mandatory": true,
+          "hintText": "1-500 characters",
+          "sortIndex": 2
+        }
+      ],
+      "hintText": "",
+      "groupHeader": ""
+    },
+    {
+      "name": "close_offer",
+      "friendlyName": "Close Offer",
+      "description": "Close an offer to block new subscriptions and payments. Existing subscriptions can still be collected.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        }
+      ],
+      "hintText": "",
+      "groupHeader": ""
+    },
+    {
+      "name": "reopen_offer",
+      "friendlyName": "Reopen Offer",
+      "description": "Reopen a previously closed offer to accept new payments again.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        }
+      ],
+      "hintText": "",
+      "groupHeader": ""
+    },
+    {
+      "name": "collect_subscriptions",
+      "friendlyName": "Collect Subscriptions",
+      "description": "Collect due payments from subscribers. Charges overdue intervals and deactivates subscribers with insufficient balance.\nOptionally pass offset|limit for paging (1-based offset).",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        },
+        {
+          "name": "Offset (optional)",
+          "payloadName": "offset",
+          "type": "number",
+          "mandatory": false,
+          "hintText": "1-based, default: all",
+          "sortIndex": 2
+        },
+        {
+          "name": "Limit (optional)",
+          "payloadName": "limit",
+          "type": "number",
+          "mandatory": false,
+          "hintText": "default: all",
+          "sortIndex": 3
+        }
+      ],
+      "hintText": "",
+      "groupHeader": ""
+    },
+    {
+      "name": "admin_disable_subscription",
+      "friendlyName": "Admin Disable",
+      "description": "Force-disable a subscriber. Their prepaid balance is preserved but they stop receiving service.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        },
+        {
+          "name": "Subscriber Address",
+          "payloadName": "subscriber",
+          "type": "address",
+          "mandatory": true,
+          "hintText": "e.g. hive:username",
+          "sortIndex": 2
+        }
+      ],
+      "hintText": "",
+      "groupHeader": ""
+    },
+    {
+      "name": "admin_refund_subscription",
+      "friendlyName": "Admin Refund",
+      "description": "Refund a subscriber's entire prepaid balance and deactivate their subscription.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        },
+        {
+          "name": "Subscriber Address",
+          "payloadName": "subscriber",
+          "type": "address",
+          "mandatory": true,
+          "hintText": "e.g. hive:username",
+          "sortIndex": 2
+        }
+      ],
+      "hintText": "",
+      "groupHeader": ""
+    },
+    {
+      "name": "pay_offer",
+      "friendlyName": "Pay / Subscribe",
+      "description": "Pay for a one-time offer or subscribe to a recurring offer.\nFor one-time: just the offer ID.\nFor subscription: offer ID and interval (daily, monthly, quarterly, semi_annual, yearly).\nRequires a transfer intent matching the price.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        },
+        {
+          "name": "Interval (for subscriptions)",
+          "payloadName": "interval",
+          "type": "string",
+          "mandatory": false,
+          "hintText": "daily, monthly, quarterly, semi_annual, or yearly",
+          "sortIndex": 2
+        },
+        {
+          "name": "Payment Amount / Asset",
+          "payloadName": "vscIntent",
+          "type": "vscIntent",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 3
+        }
+      ],
+      "hintText": "",
+      "groupHeader": "Subscriber Actions"
+    },
+    {
+      "name": "cancel_subscription",
+      "friendlyName": "Cancel Subscription",
+      "description": "Cancel your active subscription. Unused prepaid balance will be refunded. You can resubscribe later.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        }
+      ],
+      "hintText": "",
+      "groupHeader": ""
+    },
+    {
+      "name": "get_offer",
+      "friendlyName": "Get Offer Details",
+      "description": "Query the full details of an offer including pricing, state, and subscriber counts.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        }
+      ],
+      "hintText": "",
+      "groupHeader": "Read-Only Queries"
+    },
+    {
+      "name": "get_subscription",
+      "friendlyName": "Get Subscription Status",
+      "description": "Query the status of a subscription. Leave subscriber empty to check your own.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [
+        {
+          "name": "Offer ID",
+          "payloadName": "offerID",
+          "type": "number",
+          "mandatory": true,
+          "hintText": "",
+          "sortIndex": 1
+        },
+        {
+          "name": "Subscriber (optional)",
+          "payloadName": "subscriber",
+          "type": "address",
+          "mandatory": false,
+          "hintText": "leave empty for own subscription",
+          "sortIndex": 2
+        }
+      ],
+      "hintText": "",
+      "groupHeader": ""
+    },
+    {
+      "name": "get_offer_count",
+      "friendlyName": "Get Offer Count",
+      "description": "Returns the total number of offers created on this contract.",
+      "parse": "csv",
+      "delimiter": "|",
+      "excludeKeys": true,
+      "parameters": [],
+      "hintText": "No parameters needed",
+      "groupHeader": ""
+    }
+  ]
+}

@@ -4,12 +4,14 @@ import { faRocket, faCoins, faWallet, faSpinner, faPaperPlane, faFire, faHandsha
 import { KeyTypes } from '@aioha/aioha'
 import { createClient as createWSClient } from 'graphql-ws'
 import { useAioha } from '@aioha/react-ui'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 import { PopupContext } from '../../popup/context.js'
 import { useNetworkType } from '../terminal/providers/NetworkTypeProvider.jsx'
 import ContractDeployPopup from '../terminal/SubTerminals/ContractDeployPopup.jsx'
 import TokenInitPopup from './TokenInitPopup.jsx'
 import TokenMintPopup from './TokenMintPopup.jsx'
 import TokenSendPopup from './TokenSendPopup.jsx'
+import TokenDistributePopup from './TokenDistributePopup.jsx'
 import TokenBurnPopup from './TokenBurnPopup.jsx'
 import TokenApprovePopup from './TokenApprovePopup.jsx'
 import TokenTransferOwnerPopup from './TokenTransferOwnerPopup.jsx'
@@ -25,6 +27,11 @@ const TABS = {
   ALLOWANCES: 'allowances',
   YOUR_TOKENS: 'your_tokens',
 }
+
+// sameShallow compares two values via JSON round-trip. Used by loadAll/refreshStates
+// to avoid calling state setters with new-but-equal data, which would force
+// subtree re-renders on every poll tick.
+const sameShallow = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
 const tabStyle = (isActive) => ({
   flex: 1,
@@ -242,6 +249,7 @@ export default function TokenPanel({ user, isMobile }) {
   const [sortCol, setSortCol] = useState(null)
   const [sortDir, setSortDir] = useState('asc')
   const { aioha } = useAioha()
+  const { callContract } = useTrackedContract(aioha)
   const popup = useContext(PopupContext)
   const { networkConfig } = useNetworkType()
 
@@ -267,16 +275,20 @@ export default function TokenPanel({ user, isMobile }) {
     }
   }, [])
 
-  // Fetch user's deployed token contracts and their state from hasura
-  const loadAll = useCallback(async () => {
+  // Fetch user's deployed token contracts and their state from hasura.
+  // Pass { silent: true } to suppress the loading flips — used by polling so
+  // the UI only updates when something actually changed.
+  const loadAll = useCallback(async ({ silent = false } = {}) => {
     if (!user) {
-      setUserTokens([])
-      setTokenStates({})
+      setUserTokens((prev) => prev.length === 0 ? prev : [])
+      setTokenStates((prev) => Object.keys(prev).length === 0 ? prev : {})
       return
     }
 
-    setLoading(true)
-    setLoadingBalances(true)
+    if (!silent) {
+      setLoading(true)
+      setLoadingBalances(true)
+    }
 
     const codes = await fetchDeployedCodes(networkConfig.contractDeployUrl, 'token')
     const allContracts = []
@@ -300,8 +312,8 @@ export default function TokenPanel({ user, isMobile }) {
       }
     }
 
-    setUserTokens(allContracts)
-    setLoading(false)
+    setUserTokens((prev) => sameShallow(prev, allContracts) ? prev : allContracts)
+    if (!silent) setLoading(false)
 
     // Fetch all user balances first, then fetch overviews for all relevant contracts
     const balances = await fetchTokenBalances(networkConfig.hasuraHttp, hiveAccount)
@@ -402,11 +414,11 @@ export default function TokenPanel({ user, isMobile }) {
       })
     }
 
-    setTokenStates(states)
-    setUserBalances(balanceRows)
-    setUserAllowances(allowanceRows)
-    setOwnerAllowances(grantedRows)
-    setLoadingBalances(false)
+    setTokenStates((prev) => sameShallow(prev, states) ? prev : states)
+    setUserBalances((prev) => sameShallow(prev, balanceRows) ? prev : balanceRows)
+    setUserAllowances((prev) => sameShallow(prev, allowanceRows) ? prev : allowanceRows)
+    setOwnerAllowances((prev) => sameShallow(prev, grantedRows) ? prev : grantedRows)
+    if (!silent) setLoadingBalances(false)
   }, [user, hiveAccount, networkConfig.contractDeployUrl, networkConfig.graphqlEndpoint, networkConfig.hasuraHttp])
 
   // Load on mount and when dependencies change
@@ -449,7 +461,7 @@ export default function TokenPanel({ user, isMobile }) {
         states[c.id] = { isInit: false, name: '', symbol: '', decimals: 0, supply: 0, maxSupply: 0, balance: 0, paused: false, owner: c.creator, initTs: '' }
       }
     }
-    setTokenStates(states)
+    setTokenStates((prev) => sameShallow(prev, states) ? prev : states)
 
     // Update balance rows
     const balanceRows = []
@@ -466,7 +478,7 @@ export default function TokenPanel({ user, isMobile }) {
         paused: !!overview?.paused,
       })
     }
-    setUserBalances(balanceRows)
+    setUserBalances((prev) => sameShallow(prev, balanceRows) ? prev : balanceRows)
 
     // Update allowance rows
     const allowances = await fetchSpenderAllowances(networkConfig.hasuraHttp, hiveAccount)
@@ -490,7 +502,7 @@ export default function TokenPanel({ user, isMobile }) {
         paused: !!overview?.paused,
       })
     }
-    setUserAllowances(allowanceRows)
+    setUserAllowances((prev) => sameShallow(prev, allowanceRows) ? prev : allowanceRows)
 
     // Update owner (granted) allowance rows
     const granted = await fetchOwnerAllowances(networkConfig.hasuraHttp, hiveAccount)
@@ -514,7 +526,7 @@ export default function TokenPanel({ user, isMobile }) {
         paused: !!overview?.paused,
       })
     }
-    setOwnerAllowances(grantedRows)
+    setOwnerAllowances((prev) => sameShallow(prev, grantedRows) ? prev : grantedRows)
   }, [userTokens, hiveAccount, networkConfig.hasuraHttp])
 
   // Real-time subscriptions — only refresh when current user is involved
@@ -635,7 +647,9 @@ export default function TokenPanel({ user, isMobile }) {
           deployButtonLabel="Deploy Token"
           onProcessingChange={(processing) => { deployState.isProcessing = processing }}
           onDeploySuccess={() => {
-            // Poll for the new contract to appear on chain
+            // Poll silently for the new contract to appear on chain. The effect
+            // watching userTokens.length will clear the interval as soon as the
+            // count grows, so the UI updates exactly once.
             if (deployPollRef.current) clearInterval(deployPollRef.current)
             let attempts = 0
             deployPollRef.current = setInterval(() => {
@@ -645,9 +659,9 @@ export default function TokenPanel({ user, isMobile }) {
                 deployPollRef.current = null
                 return
               }
-              loadAll()
+              loadAll({ silent: true })
             }, 5000)
-            loadAll()
+            loadAll({ silent: true })
           }}
         />
       ),
@@ -723,6 +737,24 @@ export default function TokenPanel({ user, isMobile }) {
     })
   }, [user, aioha, popup, getTokenInfo, refreshStates])
 
+  const handleDistributeClick = useCallback((contractId) => {
+    const capturedAioha = aioha
+    const info = getTokenInfo(contractId)
+    popup?.openPopup?.({
+      title: `Distribute — ${info?.symbol || 'Tokens'}`,
+      body: () => (
+        <TokenDistributePopup
+          onClose={() => popup?.closePopup?.()}
+          onSuccess={refreshStates}
+          aioha={capturedAioha}
+          contractId={contractId}
+          tokenInfo={info}
+        />
+      ),
+      width: '40vw',
+    })
+  }, [aioha, popup, getTokenInfo, refreshStates])
+
   const handleMintClick = useCallback((contractId) => {
     const capturedAioha = aioha
     const info = getTokenInfo(contractId)
@@ -783,7 +815,7 @@ export default function TokenPanel({ user, isMobile }) {
   const handlePauseToggle = useCallback(async (contractId, isPaused) => {
     const action = isPaused ? 'unpause' : 'pause'
     try {
-      const res = await aioha.vscCallContract(
+      const res = await callContract(
         contractId,
         action,
         {},
@@ -1073,6 +1105,7 @@ export default function TokenPanel({ user, isMobile }) {
               content: (
                 <TokenActionMenu items={[
                   { label: 'Send', icon: faPaperPlane, onClick: () => handleSendClick(b.contractId), disabled: !b.balance || b.paused },
+                  { label: 'Distribute', icon: faShareFromSquare, onClick: () => handleDistributeClick(b.contractId), disabled: !b.balance || b.paused },
                   { label: 'Burn', icon: faFire, onClick: () => handleBurnClick(b.contractId), disabled: !b.balance || b.paused },
                   { label: 'Approve', icon: faHandshake, onClick: () => handleApproveClick(b.contractId) },
                   { label: 'Transfer From', icon: faShareFromSquare, onClick: () => handleTransferFromClick(b.contractId), disabled: b.paused },
@@ -1279,6 +1312,8 @@ export default function TokenPanel({ user, isMobile }) {
                   ? (
                     <TokenActionMenu items={[
                       { label: 'Mint', icon: faHammer, onClick: () => handleMintClick(t.id), disabled: state.paused },
+                      { label: 'Send', icon: faPaperPlane, onClick: () => handleSendClick(t.id), disabled: !state.balance || state.paused },
+                      { label: 'Distribute', icon: faShareFromSquare, onClick: () => handleDistributeClick(t.id), disabled: !state.balance || state.paused },
                       { label: 'Transfer Ownership', icon: faUserShield, onClick: () => handleTransferOwnerClick(t.id) },
                       { label: state.paused ? 'Unpause' : 'Pause', icon: state.paused ? faPlay : faPause, onClick: () => handlePauseToggle(t.id, state.paused) },
                       { label: 'History', icon: faClockRotateLeft, onClick: () => handleHistoryClick(t.id) },

@@ -117,10 +117,10 @@ export default function NftPropertiesInput({ value, onChange, label, hintText, m
                   value={value}
                   onChange={(e) => onChange(e.target.value)}
                   spellcheck={false}
+                  rows={Math.max(3, (value || '').split('\n').length)}
                   className="floating-label-input__field"
                   style={{
                     width: '100%',
-                    minHeight,
                     background: '#000',
                     color: 'var(--color-primary)',
                     fontFamily: 'monospace',

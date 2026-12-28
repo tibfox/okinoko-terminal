@@ -3,6 +3,7 @@ import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
 import NftImage from '../common/NftImage.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const normalizeReceiver = (val) => {
   let next = val.replace(/@/g, '')
@@ -24,6 +25,7 @@ const modeBtn = (active) => ({
 })
 
 export default function NftBatchTransferPopup({ onClose, onSuccess, aioha, user, contractId, userNfts, collectionInfo, nftImageUrls, baseUri }) {
+  const { callContract } = useTrackedContract(aioha)
   const hiveAccount = user ? (user.startsWith('hive:') ? user : `hive:${user}`) : ''
   const [recipientMode, setRecipientMode] = useState('same') // 'same' | 'individual'
   const [to, setTo] = useState('hive:')
@@ -86,32 +88,43 @@ export default function NftBatchTransferPopup({ onClose, onSuccess, aioha, user,
 
     try {
       if (recipientMode === 'same') {
-        const ids = checkedEntries.map((e) => e.tokenId).join(',')
-        const amounts = checkedEntries.map((e) => parseInt(e.amount, 10)).join(',')
+        const ids = checkedEntries.map((e) => e.tokenId)
+        const amounts = checkedEntries.map((e) => parseInt(e.amount, 10))
         const payload = { from: hiveAccount, to: to.trim(), ids, amounts, data: '' }
-        const res = await aioha.vscCallContract(contractId, 'safeBatchTransferFrom', payload, 10000, [], KeyTypes.Active)
+        const res = await callContract(contractId, 'safeBatchTransferFrom', payload, 10000, [], KeyTypes.Active)
         if (res?.success) { onSuccess?.(); onClose() }
         else setError(res?.error || 'Transaction failed')
       } else {
-        // Individual mode: group by recipient
-        const grouped = {}
-        for (const e of checkedEntries) {
-          const recipient = e.to.trim()
-          if (!grouped[recipient]) grouped[recipient] = { ids: [], amounts: [] }
-          grouped[recipient].ids.push(e.tokenId)
-          grouped[recipient].amounts.push(parseInt(e.amount, 10))
-        }
-        let allOk = true
-        for (const [recipient, { ids, amounts }] of Object.entries(grouped)) {
-          const payload = { from: hiveAccount, to: recipient, ids: ids.join(','), amounts: amounts.join(','), data: '' }
-          const res = await aioha.vscCallContract(contractId, 'safeBatchTransferFrom', payload, 10000, [], KeyTypes.Active)
-          if (!res?.success) {
-            setError(`Failed for ${recipient}: ${res?.error || 'Transaction failed'}`)
-            allOk = false
-            break
+        // Individual mode: if every NFT targets the same recipient, use a single
+        // safeBatchTransferFrom; otherwise issue one safeTransferFrom per NFT.
+        const recipients = checkedEntries.map((e) => e.to.trim())
+        const allSame = recipients.every((r) => r === recipients[0])
+        if (allSame && checkedEntries.length > 1) {
+          const ids = checkedEntries.map((e) => e.tokenId)
+          const amounts = checkedEntries.map((e) => parseInt(e.amount, 10))
+          const payload = { from: hiveAccount, to: recipients[0], ids, amounts, data: '' }
+          const res = await callContract(contractId, 'safeBatchTransferFrom', payload, 10000, [], KeyTypes.Active)
+          if (res?.success) { onSuccess?.(); onClose() }
+          else setError(res?.error || 'Transaction failed')
+        } else {
+          let allOk = true
+          for (const e of checkedEntries) {
+            const payload = {
+              from: hiveAccount,
+              to: e.to.trim(),
+              id: e.tokenId,
+              amount: parseInt(e.amount, 10),
+              data: '',
+            }
+            const res = await callContract(contractId, 'safeTransferFrom', payload, 10000, [], KeyTypes.Active)
+            if (!res?.success) {
+              setError(`Failed for ${e.tokenId} → ${e.to.trim()}: ${res?.error || 'Transaction failed'}`)
+              allOk = false
+              break
+            }
           }
+          if (allOk) { onSuccess?.(); onClose() }
         }
-        if (allOk) { onSuccess?.(); onClose() }
       }
     } catch (err) {
       setError(err.message || 'Unknown error')

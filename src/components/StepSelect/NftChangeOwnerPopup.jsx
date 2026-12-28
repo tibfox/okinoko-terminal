@@ -2,6 +2,7 @@ import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 const normalizeReceiver = (val) => {
   let next = val.replace(/@/g, '')
@@ -12,6 +13,7 @@ const normalizeReceiver = (val) => {
 }
 
 export default function NftChangeOwnerPopup({ onClose, onSuccess, aioha, contractId, collectionInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const [newOwner, setNewOwner] = useState('hive:')
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState(null)
@@ -29,7 +31,7 @@ export default function NftChangeOwnerPopup({ onClose, onSuccess, aioha, contrac
     try {
       const payload = { newOwner: newOwner.trim() }
 
-      const res = await aioha.vscCallContract(contractId, 'changeOwner', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'changeOwner', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()

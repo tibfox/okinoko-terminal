@@ -2,8 +2,10 @@ import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
 import FormField from '../common/FormField.jsx'
+import useTrackedContract from '../../lib/useTrackedContract.js'
 
 export default function NftBurnPopup({ onClose, onSuccess, aioha, user, contractId, tokenId, balance, isUnique, collectionInfo }) {
+  const { callContract } = useTrackedContract(aioha)
   const [amount, setAmount] = useState('1')
   const [isProcessing, setIsProcessing] = useState(false)
   const [error, setError] = useState(null)
@@ -33,7 +35,7 @@ export default function NftBurnPopup({ onClose, onSuccess, aioha, user, contract
         amount: parsedAmount,
       }
 
-      const res = await aioha.vscCallContract(contractId, 'burn', payload, 10000, [], KeyTypes.Active)
+      const res = await callContract(contractId, 'burn', payload, 10000, [], KeyTypes.Active)
       if (res?.success) {
         onSuccess?.()
         onClose()

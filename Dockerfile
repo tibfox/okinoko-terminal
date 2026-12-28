@@ -2,8 +2,9 @@ FROM node:20-alpine AS builder
 
 WORKDIR /app
 
-# Copy package files
+# Copy package files and scripts needed by postinstall
 COPY package*.json ./
+COPY scripts/ ./scripts/
 
 # Install dependencies
 RUN npm ci
