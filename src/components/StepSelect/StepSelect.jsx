@@ -15,14 +15,6 @@ const LOTTERY_VSC_ID = 'vsc1BiM4NC1yeGPCjmq8FC3utX8dByizjcCBk7'
 const TOKEN_VSC_ID = 'vsc1PLACEHOLDER_TOKENS'
 const DAO_PROPOSAL_PREFILL_KEY = 'daoProposalProjectId'
 
-const sortContracts = (list = []) =>
-  [...list].sort((a, b) => {
-    const aIndex = a.sortIndex ?? Number.MAX_SAFE_INTEGER
-    const bIndex = b.sortIndex ?? Number.MAX_SAFE_INTEGER
-    if (aIndex !== bIndex) return aIndex - bIndex
-    return (a.name || '').localeCompare(b.name || '')
-  })
-
 const getStoredPage = () => {
   if (typeof window === 'undefined') return 'list'
   return sessionStorage.getItem(STORAGE_KEY) || 'list'
@@ -40,14 +32,13 @@ export default function StepSelect({
 }) {
   const contracts = useMemo(() => {
     const isDev = import.meta.env.DEV
-    const filtered = (contractsCfg.contracts || []).filter(contract => {
+    return (contractsCfg.contracts || []).filter(contract => {
       // Show all contracts in dev mode, but filter out devOnly contracts in production
       if (contract.devOnly && !isDev) {
         return false
       }
       return true
     })
-    return sortContracts(filtered)
   }, [])
   const { user } = useAioha()
   const isMobile = useDeviceBreakpoint()

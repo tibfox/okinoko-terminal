@@ -25,15 +25,6 @@ const LOTTERY_TICKET_QUERY = gql`
   }
 `
 
-const sortContracts = (list = []) =>
-  [...list].sort((a, b) => {
-    const aIndex = a.sortIndex ?? Number.MAX_SAFE_INTEGER
-    const bIndex = b.sortIndex ?? Number.MAX_SAFE_INTEGER
-    if (aIndex !== bIndex) return aIndex - bIndex
-    return (a.name || '').localeCompare(b.name || '')
-  })
-
-
 export default function StepExecute({
   contractId,
   fnName,
@@ -60,7 +51,7 @@ export default function StepExecute({
   }, [])
 
   const sortedContracts = useMemo(
-    () => sortContracts(contractsCfg.contracts || []),
+    () => contractsCfg.contracts || [],
     []
   )
 

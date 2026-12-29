@@ -10,17 +10,19 @@ import nfts from './nfts.json'
 import subs from './subs.json'
 import { getNetworkConfigFromCookie } from '../../components/terminal/providers/NetworkTypeProvider.jsx'
 
+// The tiles are shown in this order.
 const rawContracts = [
-  escrow,
   gamesInaro,
-  dao,
-  sdkTests,
   lottery,
+  nfts,
+  tokens,
+  escrow,
+  subs,
+  // dev only
+  dao,
   gamesGoraku,
   prizes,
-  tokens,
-  nfts,
-  subs,
+  sdkTests,
 ]
 
 // Swap vscId with testnetVscId when on testnet
