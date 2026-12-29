@@ -3,7 +3,6 @@ import gamesInaro from './games-inaro.json'
 import dao from './dao.json'
 import sdkTests from './sdk-tests.json'
 import lottery from './lottery.json'
-import gamesGoraku from './games-goraku.json'
 import prizes from './prizes.json'
 import tokens from './tokens.json'
 import nfts from './nfts.json'
@@ -20,7 +19,6 @@ const rawContracts = [
   subs,
   // dev only
   dao,
-  gamesGoraku,
   prizes,
   sdkTests,
 ]

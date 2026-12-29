@@ -23,8 +23,6 @@ import { useGamePendingTransaction } from './hooks/useGamePendingTransaction.js'
 import { GAME_BY_ID_QUERY } from '../../data/inarow_gql.js'
 import { DEEP_LINK_TYPES } from '../../hooks/useDeepLink.js'
 
-const GAMES2_CONTRACT_ID = 'vsc1PLACEHOLDER_GAMES2' // Yugi: single-player games
-
 const resolveBrowseLabel = (activeGame, mode) => {
   if (!activeGame) return 'BROWSE'
   return mode === 'g_join' ? 'BROWSE' : 'INFO'
@@ -53,7 +51,6 @@ export default function StepGame({
   const [selectedCells, setSelectedCells] = useState([])
   const [swapInfo, setSwapInfo] = useState(null)
   const [hasInsufficientBalance, setHasInsufficientBalance] = useState(false)
-  const [yugiView, setYugiView] = useState('lobby') // 'lobby' or 'game' for Yugi single-player games
   const { openLogin } = useLogin()
 
   // Playing needs a wallet; closing the dialog still allows looking around.
@@ -292,8 +289,6 @@ export default function StepGame({
     if (isMissingGame) setStep?.(0)
   }, [isMissingGame, setStep])
 
-  const isSinglePlayerContract = contractId === GAMES2_CONTRACT_ID
-
   const browser = showingGameDetails ? (
     <GameDetails
       game={activeGame}
@@ -334,9 +329,6 @@ export default function StepGame({
         onExecuteAction={handleSend}
         pendingAction={pending}
         onSwapInfoChange={setSwapInfo}
-        contractId={contractId}
-        yugiView={yugiView}
-        setYugiView={setYugiView}
       />
     )
 
@@ -345,19 +337,15 @@ export default function StepGame({
       <LobbySubscriptionProvider gameTypeId={derivedGameTypeId}>
         <ResumedTransactionBanner tx={resumedTx} />
         <GameSubscriptionProvider gameId={activeGame?.id}>
-          {isSinglePlayerContract ? (
-            <div className="fill">{board}</div>
-          ) : (
-            <SplitView
-              cookie="stepGameDivider"
-              defaultPosition={0.36}
-              tabs={mobileTabs}
-              activeTab={activePage}
-              onTabChange={setActivePage}
-              left={browser}
-              right={board}
-            />
-          )}
+          <SplitView
+            cookie="stepGameDivider"
+            defaultPosition={0.36}
+            tabs={mobileTabs}
+            activeTab={activePage}
+            onTabChange={setActivePage}
+            left={browser}
+            right={board}
+          />
         </GameSubscriptionProvider>
         <ActionFooter
           displayMode={displayMode}
@@ -369,9 +357,6 @@ export default function StepGame({
           onBackToMode={() => setStep(1)}
           onBackToGameList={unselectGame}
           showGameListButton={showingGameDetails}
-          isSinglePlayerContract={isSinglePlayerContract}
-          yugiView={yugiView}
-          onBackToLeaderboard={() => setYugiView('lobby')}
         />
       </LobbySubscriptionProvider>
     </TerminalWindow>

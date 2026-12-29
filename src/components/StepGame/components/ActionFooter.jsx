@@ -11,18 +11,14 @@ export default function ActionFooter({
   onBackToMode,
   onBackToGameList,
   showGameListButton = false,
-  isSinglePlayerContract = false,
-  yugiView,
-  onBackToLeaderboard,
 }) {
   const back = (() => {
-    if (isSinglePlayerContract && yugiView === 'game') return { label: 'Leaderboard', run: onBackToLeaderboard }
     if (showGameListButton && onBackToGameList) return { label: 'Game List', run: onBackToGameList }
     return { label: 'Game Mode', run: onBackToMode }
   })()
 
   const action = (() => {
-    if (!displayMode || isSinglePlayerContract) return null
+    if (!displayMode) return null
     if (displayMode === 'g_create') return { label: 'Create Game', busy: 'Creating...', run: onCreate }
     if (displayMode === 'g_join') return { label: 'Join Game', busy: 'Joining...', run: onJoin }
     return { label: 'Send Move', busy: 'Sending...', run: onMove }

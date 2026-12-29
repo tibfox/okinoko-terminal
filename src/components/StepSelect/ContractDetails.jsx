@@ -2,14 +2,12 @@ import DescriptionBox from '../ui/DescriptionBox.jsx'
 import FunctionGrid from './FunctionGrid.jsx'
 import DaoUserLists from './DaoUserLists.jsx'
 import LotteryUserLists from './LotteryUserLists.jsx'
-import GorakuTokenPanel from './GorakuTokenPanel.jsx'
 import TokenPanel from './TokenPanel.jsx'
 import NftPanel from './NftPanel.jsx'
 import InfoIcon from '../ui/InfoIcon.jsx'
 import { getNetworkConfigFromCookie } from '../terminal/providers/NetworkTypeProvider.jsx'
 
 const LOTTERY_VSC_ID = 'vsc1BiM4NC1yeGPCjmq8FC3utX8dByizjcCBk7'
-const GORAKU_VSC_ID = 'vsc1PLACEHOLDER_GAMES2'
 const TOKEN_VSC_ID = 'vsc1PLACEHOLDER_TOKENS'
 const NFT_VSC_ID = 'vsc1PLACEHOLDER_NFTS'
 
@@ -41,7 +39,6 @@ export default function ContractDetails({
   }
 
   const isLotteryContract = selectedContract?.vscId === LOTTERY_VSC_ID
-  const isGorakuContract = selectedContract?.vscId === GORAKU_VSC_ID
   const isTokenContract = selectedContract?.vscId === TOKEN_VSC_ID
   const isNftContract = selectedContract?.vscId === NFT_VSC_ID
 
@@ -79,11 +76,6 @@ export default function ContractDetails({
       {/* --- Functions/Games Section --- */}
       {!isDaoContract && !isLotteryContract && !isTokenContract && !isNftContract && (
         <>
-          {/* Goraku Token Panel (inside Games section, above game tiles) */}
-          {isGorakuContract && (
-            <GorakuTokenPanel />
-          )}
-          {/* To revert to list on mobile, change FunctionGrid back to FunctionList */}
           <FunctionGrid
             selectedContract={selectedContract}
             fnName={fnName}
