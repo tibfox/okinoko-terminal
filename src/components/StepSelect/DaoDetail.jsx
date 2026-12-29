@@ -9,7 +9,7 @@ import Switch from '../ui/Switch.jsx'
 import { Tabs } from '../ui/Tabs.jsx'
 import AssetAmountInput from '../common/AssetAmountInput.jsx'
 import { DetailColumns, DetailHead, DetailView, Facts } from './DetailView.jsx'
-import CopyUrlButton from '../common/CopyUrlButton.jsx'
+import ShareButton from '../common/ShareButton.jsx'
 import { isClosedProposal } from './daoHelpers.js'
 import { PopupContext } from '../../popup/context.js'
 import contractsCfg from '../../data/contracts'
@@ -272,7 +272,7 @@ export default function DaoDetail({
             <FontAwesomeIcon icon={faLink} /> Open DAO URL
           </Button>
         )}
-        <CopyUrlButton type={DEEP_LINK_TYPES.DAO} id={projectId} />
+        <ShareButton type={DEEP_LINK_TYPES.DAO} id={projectId} />
       </DetailHead>
 
       <Collapsible title="Treasury" storageKey="okinoko_dao_treasury">

@@ -295,3 +295,33 @@ export const GAME_BY_ID_QUERY = gql`
     }
   }
 `;
+
+/** Every game that waits for an opponent. */
+export const OPEN_GAMES_QUERY = gql`
+  query OpenGames {
+    games: okinoko_iarv2_waiting_for_join(order_by: { id: desc }, limit: 20) {
+      id
+      name
+      type
+      creator
+      betamount
+      betasset
+    }
+  }
+`
+
+/** The running games of a player, of all types. */
+export const ACTIVE_GAMES_QUERY = gql`
+  query ActiveGames($user: String!) {
+    games: okinoko_iarv2_active_with_turn(
+      where: { joiner: { _is_null: false }, _or: [{ creator: { _eq: $user } }, { joiner: { _eq: $user } }] }
+      order_by: { id: desc }
+    ) {
+      id
+      type
+      creator
+      joiner
+      next_turn_player
+    }
+  }
+`

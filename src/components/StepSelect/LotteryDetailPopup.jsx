@@ -7,7 +7,7 @@ import { Collapsible } from '../ui/Collapsible.jsx'
 import { Tabs } from '../ui/Tabs.jsx'
 import { DetailColumns, DetailHead, DetailView, Facts, Person, PieWithLegend } from './DetailView.jsx'
 import GamblingInfoIcon from '../common/GamblingInfoIcon.jsx'
-import CopyUrlButton from '../common/CopyUrlButton.jsx'
+import ShareButton from '../common/ShareButton.jsx'
 import { DEEP_LINK_TYPES } from '../../hooks/useDeepLink.js'
 import { getAssetSymbolsFromCookie } from '../terminal/providers/NetworkTypeProvider.jsx'
 
@@ -201,7 +201,7 @@ export default function LotteryDetailPopup({
           </Button>
         )}
         {lotteryPostUrl && <OutsideLink href={lotteryPostUrl}>Open Post</OutsideLink>}
-        <CopyUrlButton type={DEEP_LINK_TYPES.LOTTERY} id={lottery.id} />
+        <ShareButton type={DEEP_LINK_TYPES.LOTTERY} id={lottery.id} />
       </DetailHead>
 
       {(winners.length > 0 || shares.length > 0 || (donationPercent > 0 && donationName)) && (

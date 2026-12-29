@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'preact/hooks'
+import { useState, useEffect, useMemo, useRef } from 'preact/hooks'
 
 import { Aioha } from '@aioha/aioha'
 import { AiohaProvider } from '@aioha/react-ui'
@@ -9,16 +9,21 @@ import StepSelect from './components/StepSelect/StepSelect.jsx'
 import StepExecute from './components/StepExecute/StepExecute.jsx'
 import StepGame from './components/StepGame/StepGame.jsx'
 import { AccountBalanceProvider } from './components/terminal/providers/AccountBalanceProvider.jsx'
-import { GameMoveBeepProvider } from './components/providers/GameMoveBeepProvider.jsx'
+import AlertsProvider from './components/providers/AlertsProvider.jsx'
 import { LoginProvider } from './components/common/LoginProvider.jsx'
 import Shell from './components/terminal/Shell.jsx'
-import { useDeepLink, parseDeepLink, DEEP_LINK_CONTRACT_IDS, DEEP_LINK_TYPES } from './hooks/useDeepLink.js'
+import { adoptSharedPath, useDeepLink, parseDeepLink, DEEP_LINK_CONTRACT_IDS, DEEP_LINK_TYPES } from './hooks/useDeepLink.js'
 import { useNetworkType, NETWORK_TYPES, NETWORK_CONFIGS } from './components/terminal/providers/NetworkTypeProvider.jsx'
 import { getNetworkTypeCookie } from './lib/cookies.js'
 import { PopupProvider } from './popup/PopupProvider.jsx'
+import { NavigationContext } from './lib/navigationContext.js'
 import { safePushState, safeReplaceState } from './lib/navigation.js'
 
+adoptSharedPath()
+
 const MAX_PAGE_INDEX = 3
+// Games open on their own page, everything else within the contracts.
+const pageOfLink = (type) => (type === DEEP_LINK_TYPES.GAME ? 3 : 1)
 const clampPageIndex = (value) => Math.min(Math.max(value, 0), MAX_PAGE_INDEX)
 const getInitialPageIndex = () => {
   if (typeof window === 'undefined') {
@@ -27,8 +32,7 @@ const getInitialPageIndex = () => {
   // Check for deep link first
   const deepLink = parseDeepLink(window.location.hash)
   if (deepLink) {
-    // Game deep links go to page 3 (StepGame), others go to page 1 (StepSelect)
-    return deepLink.type === DEEP_LINK_TYPES.GAME ? 3 : 1
+    return pageOfLink(deepLink.type)
   }
   const statePage = window.history.state?.page
   if (typeof statePage === 'number') {
@@ -93,7 +97,7 @@ export function App() {
   const [params, setParams] = useState({})
   const popNavigationRef = useRef(false)
   const [invalidHash, setInvalidHash] = useState(false)
-  const { deepLink, clearDeepLink } = useDeepLink()
+  const { deepLink, openDeepLink, clearDeepLink } = useDeepLink()
   const { networkType, registerAioha } = useNetworkType()
   const previousNetworkRef = useRef(networkType)
 
@@ -150,6 +154,24 @@ export function App() {
     safePushState({ page }, '', `#p${page}`)
   }, [page])
 
+  const navigation = useMemo(() => {
+    const openContract = (nextContractId, nextFnName = '', nextParams = {}, nextPage = nextFnName ? 2 : 1) => {
+      setInvalidHash(false)
+      setContractId(nextContractId)
+      setFnName(nextFnName)
+      setParams(nextParams)
+      setPage(nextPage)
+    }
+    return {
+      openContract,
+      openPage: setPage,
+      openLink: (type, id) => {
+        openDeepLink({ type, id: String(id) })
+        openContract(DEEP_LINK_CONTRACT_IDS[type], '', {}, pageOfLink(type))
+      },
+    }
+  }, [openDeepLink])
+
   const selection = { contractId, setContractId, fnName, setFnName, params, setParams, setStep: setPage }
   const linking = { deepLink, clearDeepLink }
 
@@ -168,15 +190,17 @@ export function App() {
 
   return (
     <AiohaProvider aioha={aioha}>
-      <AccountBalanceProvider>
-        <GameMoveBeepProvider>
+      <NavigationContext.Provider value={navigation}>
+        <AccountBalanceProvider>
           <LoginProvider>
             <PopupProvider>
-              <Shell>{renderPage()}</Shell>
+              <AlertsProvider>
+                <Shell>{renderPage()}</Shell>
+              </AlertsProvider>
             </PopupProvider>
           </LoginProvider>
-        </GameMoveBeepProvider>
-      </AccountBalanceProvider>
+        </AccountBalanceProvider>
+      </NavigationContext.Provider>
     </AiohaProvider>
   )
 }

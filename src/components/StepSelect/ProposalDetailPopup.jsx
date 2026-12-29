@@ -3,7 +3,7 @@ import { gql, useQuery } from '@urql/preact'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faVoteYea, faCalculator, faPlay, faLink } from '@fortawesome/free-solid-svg-icons'
 import Button from '../ui/Button.jsx'
-import CopyUrlButton from '../common/CopyUrlButton.jsx'
+import ShareButton from '../common/ShareButton.jsx'
 import { formatUTC } from '../../lib/friendlyDates.js'
 import { Collapsible } from '../ui/Collapsible.jsx'
 import { DetailColumns, DetailHead, DetailView, Facts, PieStat } from './DetailView.jsx'
@@ -236,7 +236,7 @@ export default function ProposalDetailPopup({ proposal, isMember, onVote, onTall
             <FontAwesomeIcon icon={faLink} /> Open Proposal URL
           </Button>
         )}
-        <CopyUrlButton type={DEEP_LINK_TYPES.PROPOSAL} id={detail.proposal_id} />
+        <ShareButton type={DEEP_LINK_TYPES.PROPOSAL} id={detail.proposal_id} />
       </DetailHead>
 
       <DetailColumns>

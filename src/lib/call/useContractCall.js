@@ -77,8 +77,9 @@ export default function useContractCall() {
 
       // Planned again, now that it is known how much HBD the RC limit locks.
       const deposits = depositOps(account, planTopUp(costs, funds, rcLimit).deposit, hiveSymbols)
-      deposits.forEach(([, { amount }]) => onLog(`▶ Includes a deposit of ${amount} from Hive to Magi`))
-      onLog(`▶ RC limit: ${rcLimit}`)
+      deposits.forEach(([, { amount }]) => onLog(`Includes a deposit of ${amount} from Hive to Magi`))
+      onLog(`RC limit: ${rcLimit}`)
+      onLog(aioha.getCurrentProvider() === 'hiveauth' ? 'Please approve in your HiveAuth app' : 'Waiting for your signature')
 
       const result = deposits.length
         ? await aioha.signAndBroadcastTx(

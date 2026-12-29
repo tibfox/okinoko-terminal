@@ -1,22 +1,16 @@
 import { useContext, useState } from 'preact/hooks'
 import { PopupContext } from '../../../popup/context.js'
 import { getSoundEnabled, playBeep, setSoundEnabled } from '../../../lib/beep.js'
-import { DEFAULT_ACCENT, getSavedAccent, saveAccent } from '../../../lib/theme.js'
+import { ACCENTS, getSavedAccent, saveAccent } from '../../../lib/theme.js'
 import { useDeviceBreakpoint } from '../../../hooks/useDeviceBreakpoint.js'
 import { BACKGROUND_EFFECTS, useBackgroundEffects } from '../../backgrounds/BackgroundEffectsProvider.jsx'
 import { DebugConsoleContent } from '../../DebugConsole.jsx'
+import { notify } from '../../../lib/dialog.js'
+import { areAlertsOn, canNotify, setAlertsOn } from '../../../lib/notifications.js'
 import Button from '../../ui/Button.jsx'
 import Switch from '../../ui/Switch.jsx'
 import { NETWORK_TYPE_LABELS, NETWORK_TYPES, useNetworkType } from '../providers/NetworkTypeProvider.jsx'
 import AboutContent from './AboutContent.jsx'
-
-const ACCENTS = [
-  { label: 'Amber', value: DEFAULT_ACCENT },
-  { label: 'Green', value: '#33ff66' },
-  { label: 'Ice', value: '#9fd4ff' },
-  { label: 'Coral', value: '#ff8a5c' },
-  { label: 'White', value: '#e8e4da' },
-]
 
 function ThemePicker() {
   const [accent, setAccent] = useState(getSavedAccent)
@@ -52,11 +46,18 @@ export default function SystemPanel() {
   const { networkType, setNetworkType } = useNetworkType()
   const { activeEffectId, setActiveEffectId } = useBackgroundEffects()
   const [sound, setSound] = useState(getSoundEnabled)
+  const [alerts, setAlerts] = useState(areAlertsOn)
 
   const toggleSound = (on) => {
     setSound(on)
     setSoundEnabled(on)
     playBeep(800, 100)
+  }
+
+  const toggleAlerts = async (on) => {
+    const isOn = await setAlertsOn(on)
+    setAlerts(isOn)
+    if (on && !isOn) notify('Your browser blocks notifications for this site. Allow them in the site settings and try again.')
   }
 
   return (
@@ -74,6 +75,12 @@ export default function SystemPanel() {
       <ThemePicker />
 
       <Switch name="Sound" checked={sound} onChange={toggleSound} beep={false} />
+      {canNotify() && (
+        <>
+          <Switch name="Alerts" checked={alerts} onChange={toggleAlerts} />
+          <span className="dim small">Tells you when it is your turn or a lottery is drawn, as long as the terminal is open in a tab.</span>
+        </>
+      )}
 
       {!isMobile && (
         <>

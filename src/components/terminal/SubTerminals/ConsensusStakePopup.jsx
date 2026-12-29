@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks'
-import { depositOps, planTopUp, toMilli } from '../../../lib/funds.js'
 import useBroadcast from '../../../lib/useBroadcast.js'
+import { stakeOps, unstakeOp } from '../../../lib/walletOps.js'
 import TopUpNote from '../../common/TopUpNote.jsx'
 import Button from '../../ui/Button.jsx'
 import FormField from '../../ui/FormField.jsx'
@@ -22,34 +22,10 @@ export default function ConsensusStakePopup({ onClose, aioha, user }) {
   const available = isUnstake ? Number(balances?.hive_consensus ?? 0) / 1000 : spendable.hive
   const canSubmit = field.amount && field.value <= available && !busy
 
-  /** A stake may be more than what is on Magi: the rest is deposited first. */
-  const planDeposits = async () => {
-    const funds = await refresh({ force: true })
-    if (!funds) throw new Error('Could not read your balance. Please try again.')
-    const { deposit, missing } = planTopUp({ hive: toMilli(field.amount) }, funds)
-    if (missing.length) throw new Error(`Not enough ${HIVE} on Magi and Hive together`)
-    return depositOps(account, deposit, networkConfig.hiveSymbols)
-  }
-
-  const buildOps = async () => [
-    ...(isUnstake ? [] : await planDeposits()),
-    [
-      'custom_json',
-      {
-        required_auths: [account],
-        required_posting_auths: [],
-        id: isUnstake ? 'vsc.consensus_unstake' : 'vsc.consensus_stake',
-        json: JSON.stringify({
-          net_id: networkConfig.vscNetworkId,
-          from: `hive:${account}`,
-          to: `hive:${account}`,
-          amount: field.amount,
-          asset: 'hive',
-          memo: '',
-        }),
-      },
-    ],
-  ]
+  const buildOps = async () =>
+    isUnstake
+      ? [unstakeOp(account, networkConfig, { amount: field.amount })]
+      : stakeOps(account, networkConfig, { amount: field.amount, funds: await refresh({ force: true }) })
 
   const submit = () =>
     broadcast(buildOps, () => {

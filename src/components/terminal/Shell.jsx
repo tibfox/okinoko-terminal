@@ -2,6 +2,7 @@ import { useRef } from 'preact/hooks'
 import { useDeviceBreakpoint } from '../../hooks/useDeviceBreakpoint.js'
 import { useDebugConsole } from '../DebugConsole.jsx'
 import BackgroundEffect from '../backgrounds/BackgroundEffect.jsx'
+import CommandLine from './CommandLine.jsx'
 import { DesktopAreaContext, useElementSize } from './desktopArea.js'
 import { DesktopStatusLine, MobileStatusLine } from './StatusLine.jsx'
 import TerminalWindow from './TerminalWindow.jsx'
@@ -44,6 +45,7 @@ export default function Shell({ children }) {
             <TerminalWindow windowId="account-data" title="Account"><AccountDataPanel /></TerminalWindow>
             <TerminalWindow windowId="tx-monitor" title="Transactions"><TransactionList /></TerminalWindow>
           </Desktop>
+          <CommandLine isBar />
           <DesktopStatusLine />
         </div>
         <div className="bezel__foot">

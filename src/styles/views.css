@@ -75,17 +75,127 @@
 .welcome {
   flex: 1;
   min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 20px;
+}
+
+.welcome__intro {
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 16px;
 }
 
-.welcome__intro {
-  max-width: 62ch;
+.welcome__intro > p {
   margin: 0;
   text-align: center;
   text-wrap: balance;
+}
+
+.news {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0 6px 0 20px;
+  border-left: 1px solid var(--line);
+}
+
+.news__list {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+}
+
+.news__item {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  padding: 6px 8px;
+  border: 0;
+  border-bottom: 1px solid var(--line-soft);
+  background: none;
+  color: var(--text);
+  text-align: left;
+}
+
+button.news__item:hover,
+button.news__item:focus-visible {
+  background: var(--raise);
+}
+
+.news__item--alert {
+  background: var(--raise-soft);
+}
+
+.news__item--alert .news__value {
+  color: var(--accent);
+}
+
+.news__title {
+  color: var(--bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.news__note {
+  grid-column: 1 / -1;
+  color: var(--dim);
+  font-size: var(--fs-small);
+}
+
+/* Narrow windows and phones: the logo on top, the news below. */
+@container window (max-width: 620px) {
+  .welcome {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .welcome__intro .ascii {
+    height: 200px;
+    flex: none;
+  }
+
+  .news {
+    margin-top: 20px;
+    padding: 0;
+    border: 0;
+    overflow: visible;
+  }
+}
+
+.share-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.toast {
+  position: fixed;
+  right: max(34px, env(safe-area-inset-right));
+  bottom: 90px;
+  z-index: var(--z-modal);
+  max-width: min(440px, calc(100vw - 24px));
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--accent);
+  background: var(--raise);
+  color: var(--bright);
+  box-shadow: 0 0 24px var(--glow);
+}
+
+@media (max-width: 899px) {
+  .toast {
+    right: 12px;
+    left: 12px;
+  }
 }
 
 .welcome__actions {

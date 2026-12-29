@@ -66,14 +66,14 @@ export default function useExecuteHandler({ contract, fn, params, ticketPrice, o
     onError?.(null)
     setPending(true)
     const usesHiveAuth = aioha.getCurrentProvider() === 'hiveauth'
-    log(usesHiveAuth ? '▶ Please approve in your HiveAuth app' : '▶ Waiting for your signature')
+    log('▶ Checking the call')
     if (usesHiveAuth) {
       openPopup({ title: 'Approve in HiveAuth', body: 'Please confirm the transaction in your HiveAuth app.' })
     }
 
     const call = { contractId: contract.vscId, ...buildCall(fn, values), rcLimit: values?.rcLimit }
     const result = await sendCall(call, {
-      onLog: log,
+      onLog: (text) => log(`▶ ${text}`),
       onStatus: (status, output) => {
         if (status !== 'success') return fail(explainError(output))
         playChime('success')

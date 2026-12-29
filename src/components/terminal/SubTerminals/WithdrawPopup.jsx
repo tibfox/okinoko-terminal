@@ -1,3 +1,4 @@
+import { withdrawOp } from '../../../lib/walletOps.js'
 import { useAssetSymbols, useNetworkType } from '../providers/NetworkTypeProvider.jsx'
 import TransferForm from './TransferForm.jsx'
 
@@ -7,22 +8,7 @@ export default function WithdrawPopup({ onClose, aioha, user }) {
   const account = (user || 'unknown').replace(/^hive:/, '')
 
   const buildOps = ({ amount, asset, receiver }) => [
-    [
-      'custom_json',
-      {
-        required_auths: [account],
-        required_posting_auths: [],
-        id: 'vsc.withdraw',
-        json: JSON.stringify({
-          from: `hive:${account}`,
-          to: `hive:${receiver}`,
-          // The chain only knows hive/hbd, whatever the testnet calls them.
-          asset: asset === HBD ? 'hbd' : 'hive',
-          net_id: networkConfig.vscNetworkId,
-          amount,
-        }),
-      },
-    ],
+    withdrawOp(account, networkConfig, { amount, asset: asset === HBD ? 'hbd' : 'hive', receiver }),
   ]
 
   return (

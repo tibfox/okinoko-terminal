@@ -3,6 +3,7 @@ import { useAioha } from '@aioha/react-ui'
 import { PopupContext } from '../../popup/context.js'
 import { TransactionContext } from '../../transactions/context.js'
 import { playBeep } from '../../lib/beep.js'
+import CommandLine from './CommandLine.jsx'
 import AccountDataPanel from './SubTerminals/AccountDataPanel.jsx'
 import MonitorPanel from './SubTerminals/MonitorPanel.jsx'
 import TransactionList from './components/TransactionList.jsx'
@@ -113,6 +114,7 @@ export function MobileStatusLine() {
       <Key label={pendingCount > 0 ? `Tx(${pendingCount})` : 'Tx'} onClick={() => open('Transactions', TransactionList)} />
       <Key label="Monitor" onClick={() => open('Chain monitor', MonitorPanel)} />
       <Key label="System" onClick={() => open('System', SystemPanel)} />
+      <Key label=">_" aria-label="Command line" onClick={() => open('Command line', CommandLine)} />
     </footer>
   )
 }
