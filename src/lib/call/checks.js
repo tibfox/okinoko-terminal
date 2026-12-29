@@ -56,6 +56,25 @@ function gameIssues(params, spendable) {
   }
 }
 
+/** The rules of the DAO contract that the single fields do not cover. */
+function daoIssues(fn, params) {
+  const value = (name) => readParam(params, findParam(fn, name))
+  const isBadLink = (link) => !isBlank(link) && !/^https:\/\/\S+$/.test(link)
+  const issues = isBadLink(value('url')) ? ['The link must start with https://'] : []
+
+  if (fn.name === 'project_create') {
+    const stake = toNumber(value('stakeMin')) || 0
+    const deposit = toNumber(value('vscIntent')?.amount) || 0
+    if (isTrue(value('votingSystem')) && stake <= 0) issues.push('Stake-weighted voting needs a minimum stake.')
+    if (stake > 0 && deposit < stake) issues.push(`Your initial deposit must cover the minimum stake of ${coins(stake)}.`)
+    if (stake <= 0 && deposit > 0) issues.push('A deposit is only taken with a minimum stake. Set one, or leave the deposit empty.')
+  }
+  if (fn.name === 'proposal_create' && pollOptions.parse(value('options')).some(({ url }) => isBadLink(url))) {
+    issues.push('The links of the answers must start with https://')
+  }
+  return issues
+}
+
 function lotteryIssues(fn, params, ticketPrice) {
   if (fn.name === 'join_lottery') {
     const amount = toNumber(params?.[fn.parameters.find((p) => p.type === 'vscIntent')?.name]?.amount)
@@ -108,5 +127,5 @@ export function findIssues(fn, params, spendable, { ticketPrice = null } = {}) {
     if (options.length === 1) issues.push('A poll needs at least 2 answers.')
     if (pollOptions.hasDuplicates(options)) issues.push('The poll answers must be different.')
   }
-  return [...new Set([...issues, ...lotteryIssues(fn, params, ticketPrice)])]
+  return [...new Set([...issues, ...daoIssues(fn, params), ...lotteryIssues(fn, params, ticketPrice)])]
 }

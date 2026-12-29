@@ -62,6 +62,9 @@ function csvValue(p, params) {
   return String(value ?? '')
 }
 
+/** A "|" in a text would move everything behind it. Only the contract call at the end may have some. */
+const withoutPipes = (fn, p, value) => (fn.delimiter === '|' && p.type !== 'icc' ? value.replace(/\|/g, '/') : value)
+
 function csvPayload(fn, params) {
   let parameters = fn.parameters.filter((p) => p.type !== 'vscIntent')
   if (fn.name === 'create_lottery') {
@@ -70,12 +73,13 @@ function csvPayload(fn, params) {
     // Without a donation the contract does not expect its two columns.
     if (isBlank(account) && !(toNumber(percent) > 0)) parameters = parameters.filter((p) => !donation.includes(p))
   }
-  const columns = parameters.map((p) => ({ p, value: csvValue(p, params) }))
+  const columns = parameters.map((p) => ({ p, value: withoutPipes(fn, p, csvValue(p, params)) }))
   // Optional columns may be left out at the end, but not in between.
   while (columns.length && !columns.at(-1).p.mandatory && columns.at(-1).value === '') columns.pop()
+  const delimiter = fn.delimiter ?? ','
   return columns
     .map(({ p, value }) => (fn.excludeKeys ? value : `${p.payloadName || p.name}${fn.keyDelimiter ?? ':'}${value}`))
-    .join(fn.delimiter ?? ',')
+    .join(delimiter)
 }
 
 function rawPayload(fn, params) {

@@ -600,6 +600,14 @@ input[type='file']::file-selector-button {
   gap: 8px;
 }
 
+.list-input__row .field.grow {
+  flex: 1 1 200px;
+}
+
+.list-input__row .field:not(.grow) {
+  flex: 1 1 100px;
+}
+
 .list-input__row .input {
   flex: 1;
 }

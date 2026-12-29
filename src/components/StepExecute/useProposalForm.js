@@ -2,9 +2,6 @@ import { useEffect, useState } from 'preact/hooks'
 import { findParam, isBlank, isTrue, paramEntry, readParam } from '../../lib/call/fields.js'
 import { contractCall, pollOptions } from '../../lib/call/formats.js'
 
-// Set by "Create proposal" on a DAO, read once by the form.
-const PREFILL_KEY = 'daoProposalProjectId'
-
 /** What a proposal can do once it has passed. Each is a parameter of its own. */
 export const PROPOSAL_ACTIONS = { payouts: 'Treasury payouts', icc: 'Call a contract', meta: 'Change the DAO' }
 
@@ -18,11 +15,13 @@ const isFilled = (name, value) => {
  * The parts of the proposal form that depend on each other: the DAO sets the
  * cost, and a proposal is either a poll with answers or has actions.
  */
-export default function useProposalForm(fn, params, setParams, projects) {
+export default function useProposalForm(fn, params, setParams, daos) {
   const isProposal = fn?.name === 'proposal_create'
   const read = (name) => readParam(params, findParam(fn, name))
   const isPoll = isProposal && isTrue(read('forcePoll'))
   const projectId = isProposal ? read('projectId') : undefined
+
+  const dao = daos.find(({ id }) => id === Number(projectId))
 
   const [hasOwnAnswers, setHasOwnAnswers] = useState(() => isProposal && !isBlank(read('options')))
   const [actions, setActions] = useState(() => Object.keys(PROPOSAL_ACTIONS).filter((name) => isProposal && !isBlank(read(name))))
@@ -32,17 +31,9 @@ export default function useProposalForm(fn, params, setParams, projects) {
   const clear = (names) => set(Object.fromEntries(names.map((name) => [name, ''])))
 
   useEffect(() => {
-    if (!isProposal) return
-    const prefilled = sessionStorage.getItem(PREFILL_KEY)
-    sessionStorage.removeItem(PREFILL_KEY)
-    if (prefilled) set({ projectId: Number(prefilled) })
-  }, [isProposal])
-
-  useEffect(() => {
     if (!isProposal || isBlank(projectId)) return
-    const project = projects.find(({ id }) => id === Number(projectId))
-    set({ vscIntent: project ? { amount: project.proposalCost.toFixed(3), asset: project.asset } : { amount: '', asset: 'HIVE' } })
-  }, [isProposal, projectId, projects])
+    set({ vscIntent: dao ? { amount: dao.proposalCost.toFixed(3), asset: dao.asset.toUpperCase() } : { amount: '', asset: 'HIVE' } })
+  }, [isProposal, projectId, dao?.proposalCost, dao?.asset])
 
   // Nothing that is not on the screen may be sent along.
   useEffect(() => {
@@ -55,9 +46,9 @@ export default function useProposalForm(fn, params, setParams, projects) {
   }, [isProposal, isPoll, hasOwnAnswers])
 
   const toggleAction = (name) => {
-    if (!actions.includes(name)) return setActions([...actions, name])
-    setActions(actions.filter((other) => other !== name))
-    clear([name])
+    const isOn = actions.includes(name)
+    setActions((prev) => (isOn ? prev.filter((other) => other !== name) : [...prev, name]))
+    if (isOn) clear([name])
   }
 
   const issuesOfStep = (stepId) => {
@@ -68,7 +59,9 @@ export default function useProposalForm(fn, params, setParams, projects) {
     }
     if (stepId === 'actions') {
       if (!actions.length) return ['Select at least one action.']
-      return actions.filter((name) => !isFilled(name, read(name))).map((name) => `"${PROPOSAL_ACTIONS[name]}" is not filled in yet.`)
+      const issues = actions.filter((name) => !isFilled(name, read(name))).map((name) => `"${PROPOSAL_ACTIONS[name]}" is not filled in yet.`)
+      if (/[;|]/.test(contractCall.parse(read('icc')).payload)) issues.push('The payload of the contract call cannot contain ; or |')
+      return issues
     }
     return []
   }

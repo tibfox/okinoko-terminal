@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'preact/hooks'
+import { DAO_CONTRACT } from '../data/contracts'
 import { safeReplaceState } from '../lib/navigation.js'
 
 export const DEEP_LINK_TYPES = {
@@ -8,11 +9,12 @@ export const DEEP_LINK_TYPES = {
   PROPOSAL: 'proposal',
 }
 
+/** Undefined for what the selected network does not have. */
 export const DEEP_LINK_CONTRACT_IDS = {
   [DEEP_LINK_TYPES.LOTTERY]: 'vsc1BiM4NC1yeGPCjmq8FC3utX8dByizjcCBk7',
-  [DEEP_LINK_TYPES.DAO]: 'vsc1Ba9AyyUcMnYVoDVsjoJztnPFHNxQwWBPsb',
+  [DEEP_LINK_TYPES.DAO]: DAO_CONTRACT?.vscId,
   [DEEP_LINK_TYPES.GAME]: 'vsc1BVLuXCWC1UShtDBenWJ2B6NWpnyV2T637n',
-  [DEEP_LINK_TYPES.PROPOSAL]: 'vsc1Ba9AyyUcMnYVoDVsjoJztnPFHNxQwWBPsb',
+  [DEEP_LINK_TYPES.PROPOSAL]: DAO_CONTRACT?.vscId,
 }
 
 /** "#game/12" -> { type: 'game', id: '12' }, or null. */

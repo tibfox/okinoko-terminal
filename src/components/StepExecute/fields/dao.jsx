@@ -7,6 +7,7 @@ import Dropdown from '../../ui/Dropdown.jsx'
 import Notice from '../../ui/Notice.jsx'
 import Switch, { ModeSwitch } from '../../ui/Switch.jsx'
 import TextField from '../../ui/TextField.jsx'
+import { formatCoins } from '../../Dao/format.js'
 import EntryList from './EntryList.jsx'
 import { TextParam } from './basic.jsx'
 
@@ -44,26 +45,18 @@ function CoinInput({ amount, asset, onChange }) {
 
 const acceptCoin = (entry) => (toNumber(entry.amount) > 0 ? { ...entry, amount: toNumber(entry.amount).toFixed(3) } : null)
 
-/** projects: from useDaoProjects() */
-export function ProjectField({ value, onChange, projects }) {
-  const describe = (project) =>
-    [
-      project.description,
-      project.owner && `Owner: ${project.owner}`,
-      `Members: ${project.memberCount}`,
-      project.treasury.length > 0 && `Treasury: ${project.treasury.map(([asset, sum]) => `${sum.toFixed(3)} ${asset}`).join(', ')}`,
-      `Proposal cost: ${project.proposalCost > 0 ? `${project.proposalCost.toFixed(3)} ${project.asset}` : 'free'}`,
-    ].filter(Boolean).join(' • ')
-
+/** The DAOs the user may make a proposal in. */
+export function ProjectField({ value, onChange, daos }) {
+  const allowed = daos.filter((dao) => dao.isMember || !dao.membersOnly)
   return (
     <Dropdown
       value={value ?? ''}
       onChange={(id) => onChange(Number(id))}
-      placeholder={projects.length ? 'Select a DAO' : 'No accessible DAOs found'}
-      options={projects.map((project) => ({
-        value: String(project.id),
-        label: `${project.name} (#${project.id})${project.role ? ` - ${project.role}` : ''}`,
-        subtitle: describe(project),
+      placeholder={allowed.length ? 'Select a DAO' : 'Join a DAO first'}
+      options={allowed.map((dao) => ({
+        value: String(dao.id),
+        label: `${dao.name} (#${dao.id})`,
+        subtitle: `${dao.members.length} members, a proposal costs ${dao.proposalCost > 0 ? formatCoins(dao.proposalCost, dao.asset) : 'nothing'}`,
       }))}
     />
   )
@@ -127,7 +120,8 @@ const META_FORMATS = { int: /^-?\d+$/, float: /^-?\d+([.]\d+)?$/ }
 function acceptMeta({ key, value }, options) {
   const option = options.find((candidate) => candidate.key === key)
   if (!option) return null
-  if (option.staticValue !== undefined) return { key, value: String(option.staticValue) }
+  // Some only have to be there.
+  if (option.type === 'none') return { key, value: '1' }
   if (option.type === 'bool') return { key, value: String(isTrue(value)) }
   const text = option.type === 'account' ? toAddress(value) : value.trim()
   const isValid = META_FORMATS[option.type]?.test(text) ?? text !== ''
@@ -149,7 +143,10 @@ export function MetaActionsField({ p, value, onChange }) {
       addLabel="Add change"
       canAdd={freeOptions().length > 0}
       accept={(entry) => acceptMeta(entry, options)}
-      renderEntry={({ key, value: current }) => <>{key} <span className="accent">= {current}</span></>}
+      renderEntry={({ key, value: current }) => {
+        const option = options.find((candidate) => candidate.key === key)
+        return <>{option?.label ?? key}{option?.type !== 'none' && <span className="accent">: {current}</span>}</>
+      }}
       renderEditor={(entry, update, index) => {
         const option = options.find(({ key }) => key === entry.key)
         return (
@@ -158,9 +155,9 @@ export function MetaActionsField({ p, value, onChange }) {
               value={entry.key}
               placeholder="What to change"
               onChange={(key) => update({ key, value: '' })}
-              options={freeOptions(index === null ? undefined : entries[index].key).map(({ key, hint }) => ({ value: key, label: key, subtitle: hint }))}
+              options={freeOptions(index === null ? undefined : entries[index].key).map(({ key, label, hint }) => ({ value: key, label, subtitle: hint }))}
             />
-            {option && option.staticValue === undefined && <MetaValue type={option.type} value={entry.value} onChange={(next) => update({ value: next })} />}
+            {option && option.type !== 'none' && <MetaValue type={option.type} value={entry.value} onChange={(next) => update({ value: next })} />}
           </>
         )
       }}
@@ -206,28 +203,5 @@ export function ContractCallField({ label, value, onChange }) {
         renderEditor={(entry, change) => <CoinInput {...entry} onChange={change} />}
       />
     </div>
-  )
-}
-
-/** params.options and params.proposalIsPoll come from the proposal that is voted on. */
-export function VoteField({ params, value, onChange }) {
-  const { proposalOptions = params.options, proposalIsPoll, is_poll: isPoll } = params
-  if (!isTrue(proposalIsPoll) && !isTrue(isPoll)) {
-    return (
-      <div className="flex items-center gap-3">
-        <span>No</span>
-        <Switch checked={isTrue(value)} onChange={(yes) => onChange(yes ? '1' : '0')} label="Your vote" />
-        <span>Yes</span>
-      </div>
-    )
-  }
-  const options = Array.isArray(proposalOptions) ? proposalOptions : pollOptions.parse(proposalOptions).map(({ text }) => text)
-  return (
-    <Dropdown
-      placeholder="Select your answer"
-      value={value ?? ''}
-      options={options.filter(Boolean).map((text, index) => ({ value: String(index), label: text }))}
-      onChange={onChange}
-    />
   )
 }

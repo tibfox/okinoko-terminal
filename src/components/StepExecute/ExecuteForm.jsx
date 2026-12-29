@@ -1,21 +1,21 @@
 import { useMemo } from 'preact/hooks'
 import { bySortIndex, paramEntry, readParam } from '../../lib/call/fields.js'
+import useDaos from '../Dao/useDaos.js'
 import WizardContainer from '../common/WizardContainer.jsx'
 import { Collapsible } from '../ui/Collapsible.jsx'
 import FormField from '../ui/FormField.jsx'
 import Notice from '../ui/Notice.jsx'
 import { NumberParam } from './fields/basic.jsx'
-import ParamField, { isProjectParam } from './fields/ParamField.jsx'
-import useDaoProjects from './useDaoProjects.js'
+import ParamField from './fields/ParamField.jsx'
 import useProposalForm, { PROPOSAL_ACTIONS } from './useProposalForm.js'
 
 const isRequired = (p) => p.mandatory || p.displayAsMandatory
 
 /** The inputs for one contract function: a plain form, or a wizard when the function defines steps. */
 export default function ExecuteForm({ user, contract, fn, params, setParams, pending, issues, ticket, onSend }) {
-  const usesProjects = Boolean(fn?.parameters?.some(isProjectParam))
-  const projects = useDaoProjects(usesProjects, user)
-  const proposal = useProposalForm(fn, params, setParams, projects)
+  const usesProjects = Boolean(fn?.parameters?.some((p) => p.payloadName === 'projectId'))
+  const { daos } = useDaos(user, { pause: !usesProjects })
+  const proposal = useProposalForm(fn, params, setParams, daos)
   const parameters = useMemo(() => [...(fn?.parameters ?? [])].sort(bySortIndex), [fn])
   const visible = parameters.filter(proposal.showsParam)
 
@@ -29,7 +29,7 @@ export default function ExecuteForm({ user, contract, fn, params, setParams, pen
         onChange={(value) => setParams((prev) => ({ ...prev, ...paramEntry(p, value) }))}
         user={user}
         ticket={ticket}
-        projects={projects}
+        daos={daos}
         isCustom={proposal.hasOwnAnswers}
         onCustomChange={proposal.setHasOwnAnswers}
       />

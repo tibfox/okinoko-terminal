@@ -95,7 +95,14 @@ const LIST_VIEWS = {
       ))}
     </Rows>
   ),
-  meta: (value) => <Rows>{metaActions.parse(value).map(({ key, value: next }) => <Row key={key} label={key}>{next}</Row>)}</Rows>,
+  meta: (value, param) => (
+    <Rows>
+      {metaActions.parse(value).map(({ key, value: next }) => {
+        const option = param.metaOptions?.find((candidate) => candidate.key === key)
+        return <Row key={key} label={option?.label ?? key}>{option?.type === 'none' ? 'yes' : next}</Row>
+      })}
+    </Rows>
+  ),
   icc: (value) => {
     const { contract, action, payload, amounts } = contractCall.parse(value)
     return (
@@ -114,7 +121,7 @@ const COIN_PARAMS = ['stakeMin', 'proposalCost']
 
 function formatReviewValue(param, value, params) {
   const showList = LIST_VIEWS[param.payloadName]
-  if (showList) return showList(value)
+  if (showList) return showList(value, param)
   if (isBlank(value)) return <span className="dim">Not set</span>
   if (param.type === 'vscIntent') return toNumber(value.amount) > 0 ? `${value.amount} ${assetLabel(value.asset)}` : 'Nothing'
   if (param.type === 'bool') return isTrue(value) ? param.displayTrue ?? 'Yes' : param.displayFalse ?? 'No'

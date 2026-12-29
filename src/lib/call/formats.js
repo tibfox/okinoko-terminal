@@ -32,21 +32,19 @@ export const payouts = {
   format: (list) => list.map(({ receiver, amount, asset }) => `${receiver}:${amount}:${asset}`).join(';'),
 }
 
-const META_PREFIX = 'update_'
-
-/** Changes to a DAO: "update_threshold=60;update_quorum=30" */
+/** Changes to a DAO: "update_threshold=60;toggle_pause=1" */
 export const metaActions = {
   parse: (text) =>
     split(text)
       .filter((entry) => entry.includes('='))
       .map((entry) => {
         const at = entry.indexOf('=')
-        return { key: entry.slice(0, at).replace(META_PREFIX, ''), value: entry.slice(at + 1) }
+        return { key: entry.slice(0, at), value: entry.slice(at + 1) }
       }),
   format: (list) =>
     list
       .filter(({ key, value }) => key && value)
-      .map(({ key, value }) => `${META_PREFIX}${key}=${value}`)
+      .map(({ key, value }) => `${key}=${value.replace(/;/g, ',')}`)
       .join(';'),
 }
 

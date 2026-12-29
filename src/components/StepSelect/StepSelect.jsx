@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'preact/hooks'
-import contractsCfg from '../../data/contracts'
+import { useEffect, useMemo, useState } from 'preact/hooks'
+import contractsCfg, { DAO_CONTRACT } from '../../data/contracts'
 import TerminalWindow from '../terminal/TerminalWindow.jsx'
 import Button from '../ui/Button.jsx'
 import ContractGrid from './ContractGrid.jsx'
@@ -10,10 +10,8 @@ import { useDeviceBreakpoint } from '../../hooks/useDeviceBreakpoint.js'
 import { useAioha } from '@aioha/react-ui'
 
 const STORAGE_KEY = 'stepSelectActivePage'
-const DAO_VSC_ID = 'vsc1Ba9AyyUcMnYVoDVsjoJztnPFHNxQwWBPsb'
 const LOTTERY_VSC_ID = 'vsc1BiM4NC1yeGPCjmq8FC3utX8dByizjcCBk7'
 const TOKEN_VSC_ID = 'vsc1PLACEHOLDER_TOKENS'
-const DAO_PROPOSAL_PREFILL_KEY = 'daoProposalProjectId'
 
 const getStoredPage = () => {
   if (typeof window === 'undefined') return 'list'
@@ -42,7 +40,7 @@ export default function StepSelect({
   }, [])
   const { user } = useAioha()
   const isMobile = useDeviceBreakpoint()
-  const [activePage, setActivePage] = useState(getStoredPage)
+  const [activePage, setActivePage] = useState(() => (deepLink ? 'details' : getStoredPage()))
   const [backOverride, setBackOverride] = useState(null)
 
   useEffect(() => {
@@ -62,48 +60,19 @@ export default function StepSelect({
     () => selectedContract?.functions?.find((f) => f.name === fnName),
     [selectedContract, fnName]
   )
-  const isDaoContract = selectedContract?.vscId === DAO_VSC_ID
+  const isDaoContract = Boolean(DAO_CONTRACT) && selectedContract === DAO_CONTRACT
   const isLotteryContract = selectedContract?.vscId === LOTTERY_VSC_ID
   const isTokenContract = selectedContract?.vscId === TOKEN_VSC_ID
 
-  const handleCreateDao = useCallback(() => {
-    setContractId(DAO_VSC_ID)
-    setFnName('project_create')
+  const openDaoForm = (nextFnName, nextParams = {}) => {
+    setContractId(DAO_CONTRACT.vscId)
+    setFnName(nextFnName)
+    setParams(nextParams)
     setStep(2)
-  }, [setContractId, setFnName, setStep])
-
-  const handleCreateProposal = useCallback((projectId, daoSettings) => {
-    setContractId(DAO_VSC_ID)
-    setFnName('proposal_create')
-    // Use project_id from daoSettings if available, otherwise use passed projectId
-    const pid = daoSettings?.project_id ?? projectId
-    const numericPid = Number(pid)
-    if (Number.isFinite(numericPid)) {
-      try {
-        sessionStorage.setItem(DAO_PROPOSAL_PREFILL_KEY, String(numericPid))
-      } catch {}
-      const newParams = {
-        'Project Id': numericPid,
-        projectId: numericPid,
-      }
-      // Pre-fill DAO default values if available
-      if (daoSettings) {
-        const duration = Number(daoSettings.proposal_duration_hours)
-        if (Number.isFinite(duration) && duration > 0) {
-          newParams['Custom Duration (hours)'] = duration
-          newParams.duration = duration
-        }
-        const proposalCost = Number(daoSettings.proposal_cost) || 0
-        const asset = (daoSettings.funds_asset || 'HIVE').toUpperCase()
-        newParams.vscIntent = { amount: proposalCost, asset }
-      }
-      setParams((prev) => ({
-        ...prev,
-        ...newParams,
-      }))
-    }
-    setStep(2)
-  }, [setContractId, setFnName, setParams, setStep])
+  }
+  const handleCreateDao = () => openDaoForm('project_create')
+  const handleCreateProposal = (dao) =>
+    openDaoForm('proposal_create', { projectId: dao.id, duration: String(dao.proposalDuration) })
 
   const handleNext = () => {
     if (!selectedContract) return
@@ -138,7 +107,7 @@ export default function StepSelect({
   }, [isDaoContract, isLotteryContract, isTokenContract, selectedContract])
 
   // The DAO and token views carry their own actions, there is no "next" from them.
-  const hidesNext = (isDaoContract || isTokenContract) && !selectedFunction && !isMobile
+  const hidesNext = (isDaoContract || isTokenContract) && !selectedFunction && (!isMobile || activePage === 'details')
 
   return (
     <TerminalWindow title="Contract Registry">

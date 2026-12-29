@@ -10,7 +10,7 @@ import { explainError } from './errors.js'
 import { rcLimitFor, simulateCall, simulationLimit } from './simulate.js'
 
 // The simulation cannot see a deposit that is part of the same transaction.
-// Our contracts take less than 500 RC for anything that is paid for.
+// Our contracts take less than 1000 RC for anything that is paid for.
 const RC_LIMIT_WITH_DEPOSIT = 2000
 
 // The node turns calls away from accounts with less.

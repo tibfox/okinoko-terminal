@@ -16,11 +16,13 @@ import { adoptSharedPath, useDeepLink, parseDeepLink, DEEP_LINK_CONTRACT_IDS, DE
 import { useNetworkType, NETWORK_TYPES, NETWORK_CONFIGS } from './components/terminal/providers/NetworkTypeProvider.jsx'
 import { getNetworkTypeCookie } from './lib/cookies.js'
 import { PopupProvider } from './popup/PopupProvider.jsx'
+import { notify } from './lib/dialog.js'
 import { NavigationContext } from './lib/navigationContext.js'
 import { safePushState, safeReplaceState } from './lib/navigation.js'
 
 adoptSharedPath()
 
+const NOT_ON_NETWORK = 'DAOs only exist on the testnet right now. You can switch the network under System.'
 const MAX_PAGE_INDEX = 3
 // Games open on their own page, everything else within the contracts.
 const pageOfLink = (type) => (type === DEEP_LINK_TYPES.GAME ? 3 : 1)
@@ -154,6 +156,14 @@ export function App() {
     safePushState({ page }, '', `#p${page}`)
   }, [page])
 
+  // A shared link to something this network does not have.
+  useEffect(() => {
+    if (!deepLink || DEEP_LINK_CONTRACT_IDS[deepLink.type]) return
+    clearDeepLink(0)
+    setPage(0)
+    notify(NOT_ON_NETWORK)
+  }, [deepLink, clearDeepLink])
+
   const navigation = useMemo(() => {
     const openContract = (nextContractId, nextFnName = '', nextParams = {}, nextPage = nextFnName ? 2 : 1) => {
       setInvalidHash(false)
@@ -166,6 +176,10 @@ export function App() {
       openContract,
       openPage: setPage,
       openLink: (type, id) => {
+        if (!DEEP_LINK_CONTRACT_IDS[type]) {
+          notify(NOT_ON_NETWORK)
+          return
+        }
         openDeepLink({ type, id: String(id) })
         openContract(DEEP_LINK_CONTRACT_IDS[type], '', {}, pageOfLink(type))
       },

@@ -1,6 +1,5 @@
 import Avatar from '../ui/Avatar.jsx'
-import PollPie from './PollPie.jsx'
-import { PIE_COLORS } from './daoHelpers.js'
+import PollPie, { PIE_COLORS } from './PollPie.jsx'
 
 /** Shared parts of the DAO, proposal and lottery detail popups. */
 export function DetailView({ children }) {
@@ -75,20 +74,6 @@ export function PieWithLegend({ parts, size = 150 }) {
           </li>
         ))}
       </ul>
-    </div>
-  )
-}
-
-/** A share reached against the share required. */
-export function PieStat({ label, current, required, note }) {
-  return (
-    <div className="pie-stat">
-      <PollPie size={110} parts={[{ percent: Math.min(100, current) }]} />
-      <div>
-        <div className="bright upper">{label}</div>
-        <div>{current}% / {required}%</div>
-        <div className="dim">{note}</div>
-      </div>
     </div>
   )
 }

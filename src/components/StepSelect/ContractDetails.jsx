@@ -1,6 +1,6 @@
 import DescriptionBox from '../ui/DescriptionBox.jsx'
 import FunctionGrid from './FunctionGrid.jsx'
-import DaoUserLists from './DaoUserLists.jsx'
+import DaoList from '../Dao/DaoList.jsx'
 import LotteryUserLists from './LotteryUserLists.jsx'
 import TokenPanel from './TokenPanel.jsx'
 import NftPanel from './NftPanel.jsx'
@@ -89,15 +89,10 @@ export default function ContractDetails({
       )}
 
       {isDaoContract && (
-        <DaoUserLists
+        <DaoList
           user={user}
-          isMobile={isMobile}
           onCreateDao={onCreateDao}
           onCreateProposal={onCreateProposal}
-          setParams={setParams}
-          setFnName={setFnName}
-          setStep={setStep}
-          setContractId={setContractId}
           setBackOverride={setBackOverride}
           deepLink={deepLink}
           clearDeepLink={clearDeepLink}

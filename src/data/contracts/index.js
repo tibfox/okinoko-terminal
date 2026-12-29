@@ -17,8 +17,8 @@ const rawContracts = [
   tokens,
   escrow,
   subs,
-  // dev only
   dao,
+  // dev only
   prizes,
   sdkTests,
 ]
@@ -35,5 +35,8 @@ export const contracts = rawContracts
     }
     return contract
   })
+
+/** Null on networks without a DAO contract that the indexer follows. */
+export const DAO_CONTRACT = contracts.find(({ key }) => key === 'dao') ?? null
 
 export default { contracts }

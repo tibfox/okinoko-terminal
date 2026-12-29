@@ -75,10 +75,13 @@ export default function StepExecute({ contractId, fnName, params, setParams, set
         right={<ExecutePreview preview={preview} logs={logs} />}
       />
       <ActionBar>
-        <Button onClick={() => setStep(1)}>&lt; Back</Button>
-        <Button variant="primary" onClick={send} disabled={!isReady || pending}>
-          {pending ? 'Sending...' : 'Send >'}
-        </Button>
+        <Button onClick={() => setStep(1)}>{fn?.wizardEnabled ? 'Close' : '< Back'}</Button>
+        {/* A wizard sends from its last page. */}
+        {!fn?.wizardEnabled && (
+          <Button variant="primary" onClick={send} disabled={!isReady || pending}>
+            {pending ? 'Sending...' : 'Send >'}
+          </Button>
+        )}
       </ActionBar>
     </TerminalWindow>
   )

@@ -1,7 +1,7 @@
 import EscrowDropdown from '../../common/EscrowDropdown.jsx'
 import LotteryDropdown from '../../common/LotteryDropdown.jsx'
 import { AddressParam, BoolParam, NumberParam, TextParam, UrlParam } from './basic.jsx'
-import { ContractCallField, MetaActionsField, PayoutsField, PollOptionsField, ProjectField, VoteField } from './dao.jsx'
+import { ContractCallField, MetaActionsField, PayoutsField, PollOptionsField, ProjectField } from './dao.jsx'
 import { LotteryMetaField, WinnerSharesField } from './lottery.jsx'
 import PaymentField from './PaymentField.jsx'
 import { AssetSharesField, ParticipantsField, WinnersField } from './prizes.jsx'
@@ -9,9 +9,6 @@ import { AssetSharesField, ParticipantsField, WinnersField } from './prizes.jsx'
 const Selector = (List, placeholder) => ({ p, value, onChange, user }) => (
   <List value={String(value ?? '')} onChange={(id) => onChange(Number(id))} param={p} placeholder={p.hintText || placeholder} user={user} />
 )
-
-/** The contract calls it id or projectId, depending on the function. */
-export const isProjectParam = (p) => p.name === 'Project Id'
 
 /** Parameters with an editor of their own, by the contract's name for them. */
 const BY_NAME = {
@@ -21,10 +18,10 @@ const BY_NAME = {
   participants: ParticipantsField,
   assetShares: AssetSharesField,
   winners: WinnersField,
+  projectId: ProjectField,
   options: PollOptionsField,
   payouts: PayoutsField,
   meta: MetaActionsField,
-  choices: VoteField,
 }
 
 const BY_TYPE = {
@@ -42,6 +39,6 @@ const BY_TYPE = {
 
 /** The input for one parameter of a contract function. */
 export default function ParamField({ p, ...props }) {
-  const Field = isProjectParam(p) ? ProjectField : BY_NAME[p.payloadName] ?? BY_TYPE[p.type] ?? TextParam
+  const Field = BY_NAME[p.payloadName] ?? BY_TYPE[p.type] ?? TextParam
   return <Field p={p} label={`${p.name}${p.mandatory || p.displayAsMandatory ? ' *' : ''}`} {...props} />
 }

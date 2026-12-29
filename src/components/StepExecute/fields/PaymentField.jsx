@@ -1,6 +1,7 @@
 import { useEffect } from 'preact/hooks'
 import { findParam, isBlank, readParam, toNumber } from '../../../lib/call/fields.js'
 import { assetShares } from '../../../lib/call/formats.js'
+import { formatCoins } from '../../Dao/format.js'
 import AssetAmountInput from '../../common/AssetAmountInput.jsx'
 import { useAccountBalances } from '../../terminal/providers/AccountBalanceProvider.jsx'
 import Notice from '../../ui/Notice.jsx'
@@ -72,7 +73,7 @@ function FixedPrice({ label, value }) {
       <span className="field__label">{label}</span>
       {isBlank(value?.amount)
         ? <span className="dim">Select a DAO to see the cost</span>
-        : amount === 0 ? 'Free' : `${amount.toFixed(3)} ${value.asset}`}
+        : amount === 0 ? 'Free' : formatCoins(amount, value.asset)}
     </div>
   )
 }

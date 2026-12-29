@@ -67,6 +67,15 @@ const ACTION_LABELS = {
   join_lottery: 'Buy lottery tickets',
   e_create: 'Create escrow',
   e_decide: 'Decide escrow',
+  project_create: 'Create DAO',
+  project_join: 'Join DAO',
+  project_leave: 'Leave DAO',
+  project_funds: 'Add money to DAO',
+  proposals_vote: 'Vote',
+  proposal_create: 'Create proposal',
+  proposal_tally: 'Count votes',
+  proposal_execute: 'Run proposal',
+  proposal_cancel: 'Cancel proposal',
 }
 
 /** "g_move" -> "Move", "create_lottery" -> "Create lottery" */
