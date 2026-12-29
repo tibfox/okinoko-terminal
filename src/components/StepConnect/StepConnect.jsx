@@ -13,7 +13,7 @@ export default function StepConnect({ setStep }) {
       <div className="welcome">
         <p className="welcome__intro">
           This terminal is your <b>direct uplink</b> to the{' '}
-          <a href="https://magi.eco" target="_blank" rel="noreferrer">Magi blockchain</a>. Streamlined, fast, and
+          <a href="https://magiprotocol.com" target="_blank" rel="noreferrer">Magi blockchain</a>. Streamlined, fast, and
           tuned for quick access to curated smart contracts operating on the Magi network.
         </p>
         <AsciiArt />

@@ -49,6 +49,8 @@ export const NETWORK_CONFIGS = {
     explorerUrl: 'https://vsc.techcoderx.com',
     contractDeployUrl: import.meta.env.VITE_CONTRACT_DEPLOY_URL || 'https://deploy.okinoko.io',
     assetSymbols: ASSET_SYMBOLS[NETWORK_TYPES.MAIN_NET],
+    // Symbols a Hive transfer has to use.
+    hiveSymbols: { HIVE: 'HIVE', HBD: 'HBD' },
   },
   [NETWORK_TYPES.TEST_NET]: {
     hiveApi: 'https://testnet.techcoderx.com',
@@ -61,6 +63,7 @@ export const NETWORK_CONFIGS = {
     explorerUrl: 'https://magi-test.techcoderx.com',
     contractDeployUrl: import.meta.env.VITE_TESTNET_CONTRACT_DEPLOY_URL || 'https://deploy-testnet.okinoko.io',
     assetSymbols: ASSET_SYMBOLS[NETWORK_TYPES.TEST_NET],
+    hiveSymbols: { HIVE: 'TESTS', HBD: 'TBD' },
   },
 }
 

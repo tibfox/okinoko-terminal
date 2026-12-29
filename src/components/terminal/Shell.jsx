@@ -50,7 +50,7 @@ export default function Shell({ children }) {
           <span>ŌKINOKO MODEL 7 - MAGI UPLINK</span>
           <span>
             CREATED BY <Link href="https://ecency.com/@tibfox">@TIBFOX</Link> - POWERED BY{' '}
-            <Link href="https://magi.eco">MAGI</Link> AND <Link href="https://hive.io">HIVE</Link>
+            <Link href="https://magiprotocol.com">MAGI</Link> AND <Link href="https://hive.io">HIVE</Link>
           </span>
           <span className="bezel__power">PWR</span>
         </div>

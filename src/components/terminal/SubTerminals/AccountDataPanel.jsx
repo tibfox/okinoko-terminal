@@ -33,7 +33,7 @@ const balanceRows = ({ HIVE, HBD, sHBD }) => [
 export default function AccountDataPanel() {
   const { user } = useAioha()
   const { openLogin } = useLogin()
-  const { balances, rc, loading, refresh } = useAccountBalances()
+  const { balances, l1, rc, loading, refresh } = useAccountBalances()
   const { openDeposit, openWithdraw, openStake, openDeploy } = useAccountActions()
   const assetSymbols = useAssetSymbols()
 
@@ -96,6 +96,15 @@ export default function AccountDataPanel() {
             <tr key={key}>
               <th scope="row">{label} <InfoIcon tooltip={hint} /></th>
               <td>{balances ? formatAmount(balances[key]) : loading ? '...' : '-'}</td>
+            </tr>
+          ))}
+          {[['hive', assetSymbols.HIVE], ['hbd', assetSymbols.HBD]].map(([key, symbol]) => (
+            <tr key={`l1-${key}`}>
+              <th scope="row">
+                {symbol} on Hive{' '}
+                <InfoIcon tooltip="What is in your Hive wallet. It is deposited automatically when an action needs more than you have on Magi." />
+              </th>
+              <td>{l1 ? formatAmount(l1[key] * 1000) : loading ? '...' : '-'}</td>
             </tr>
           ))}
         </tbody>

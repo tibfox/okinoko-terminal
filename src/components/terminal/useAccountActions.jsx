@@ -1,7 +1,6 @@
 import { useContext } from 'preact/hooks'
 import { useAioha } from '@aioha/react-ui'
 import { PopupContext } from '../../popup/context.js'
-import { useAccountBalances } from './providers/AccountBalanceProvider.jsx'
 import ConsensusStakePopup from './SubTerminals/ConsensusStakePopup.jsx'
 import ContractDeployPopup from './SubTerminals/ContractDeployPopup.jsx'
 import DepositPopup from './SubTerminals/DepositPopup.jsx'
@@ -13,7 +12,6 @@ const WALLET_WIDTH = '34vw'
 export function useAccountActions() {
   const { openPopup, closePopup } = useContext(PopupContext)
   const { user, aioha } = useAioha()
-  const { balances, refresh } = useAccountBalances()
 
   const openDeposit = () =>
     openPopup({
@@ -33,7 +31,7 @@ export function useAccountActions() {
     openPopup({
       title: 'Consensus Stake',
       body: () => (
-        <ConsensusStakePopup onClose={closePopup} aioha={aioha} user={user} balances={balances} refresh={refresh} />
+        <ConsensusStakePopup onClose={closePopup} aioha={aioha} user={user} />
       ),
       width: WALLET_WIDTH,
     })

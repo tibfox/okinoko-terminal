@@ -1,6 +1,7 @@
 import { useMemo } from 'preact/hooks'
 import TextField from '../ui/TextField.jsx'
 import Dropdown from '../ui/Dropdown.jsx'
+import TopUpNote from './TopUpNote.jsx'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
 
 /**
@@ -11,7 +12,8 @@ import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
  * @param {function} onAmountChange - Callback when amount changes
  * @param {string} asset - Current asset ('HIVE' or 'HBD')
  * @param {function} onAssetChange - Callback when asset changes
- * @param {object} balances - Object with { hive, hbd } balances
+ * @param {object} balances - What the user can spend: { hive, hbd, hbd_savings }
+ * @param {number} rcLimit - RC limit of the call the amount is paid with
  * @param {boolean} hideAssetDropdown - If true, hides the asset dropdown
  * @param {object} style - Additional styles for the container
  */
@@ -23,6 +25,7 @@ export default function AssetAmountInput({
   onAssetChange,
   balances = {},
   hideAssetDropdown = false,
+  rcLimit,
   style = {},
 }) {
   const assetSymbols = useAssetSymbols()
@@ -95,6 +98,7 @@ export default function AssetAmountInput({
       <span className={`mt-2 nowrap ${exceedsBalance ? 'err' : 'dim'}`}>
         of {currentBalance.toFixed(3)} {assetDisplayLabel}
       </span>
+      {!exceedsBalance && <TopUpNote amount={amount} asset={asset} rcLimit={rcLimit} />}
     </div>
   )
 }

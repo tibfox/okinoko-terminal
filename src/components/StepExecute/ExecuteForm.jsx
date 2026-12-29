@@ -11,6 +11,7 @@ import MetaInputField from '../common/MetaInputField.jsx'
 import TextField from '../ui/TextField.jsx'
 import { Collapsible } from '../ui/Collapsible.jsx'
 import Notice from '../ui/Notice.jsx'
+import TopUpNote from '../common/TopUpNote.jsx'
 import { useAccountBalances } from '../terminal/providers/AccountBalanceProvider.jsx'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
 import { useDeviceBreakpoint } from '../../hooks/useDeviceBreakpoint.js'
@@ -77,7 +78,7 @@ export default function ExecuteForm({
 }) {
   const isMobile = useDeviceBreakpoint()
   const [insufficient, setInsufficient] = useState(false)
-  const { balances: accountBalances } = useAccountBalances()
+  const { spendable: balances } = useAccountBalances()
   const assetSymbols = useAssetSymbols()
   const [daoProjects, setDaoProjects] = useState([])
   const [showNewOptionInput, setShowNewOptionInput] = useState(false)
@@ -132,16 +133,6 @@ export default function ExecuteForm({
       .split(';')
       .map((o) => o.trim())
       .filter(Boolean)
-  const balances = useMemo(() => {
-    if (!accountBalances) {
-      return { hive: 0, hbd: 0, hbd_savings: 0 }
-    }
-    return {
-      hive: Number(accountBalances.hive ?? 0) / 1000,
-      hbd: Number(accountBalances.hbd ?? 0) / 1000,
-      hbd_savings: Number(accountBalances.hbd_savings ?? 0) / 1000,
-    }
-  }, [accountBalances])
 
 
   // Default RC limit
@@ -2860,6 +2851,7 @@ export default function ExecuteForm({
                       Insufficient balance
                     </div>
                   )}
+                  {!exceeds && <TopUpNote amount={currentAmount} asset={asset} rcLimit={params.rcLimit} />}
                   {!exceeds && belowMinimum && (
                     <div className="warn">
                       ⚠ Minimum required: {minRequired.toFixed(3)} {asset.toUpperCase()} (sum of fixed amounts)
@@ -2922,6 +2914,7 @@ export default function ExecuteForm({
             }
             balances={balances}
             hideAssetDropdown={isJoinLottery}
+            rcLimit={params.rcLimit}
           />
           {isJoinLottery && (
             <div className="flex items-center gap-1 text">

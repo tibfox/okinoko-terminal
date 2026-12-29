@@ -1,13 +1,18 @@
 import { createContext } from 'preact'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks'
 import { useAioha } from '@aioha/react-ui'
+import { spendableOf, toMilli } from '../../../lib/funds.js'
+import { fetchHiveBalances } from '../../../lib/hiveApi.js'
 import { useVscQuery } from '../../../lib/useVscQuery.js'
+import { useNetworkType } from './NetworkTypeProvider.jsx'
+
+const EMPTY = { loading: false, balances: null, rc: null, l1: null }
 
 const AccountBalanceContext = createContext({
-  loading: false,
-  balances: null,
-  rc: null,
-  refresh: () => Promise.resolve(),
+  ...EMPTY,
+  funds: null,
+  spendable: spendableOf(null),
+  refresh: () => Promise.resolve(null),
 })
 
 const QUERY_ACC_BAL = `
@@ -27,88 +32,98 @@ const QUERY_ACC_BAL = `
   }
 `
 
+// The node has no record of an account that never touched Magi.
+const NO_BALANCE = {
+  hbd: 0,
+  hbd_savings: 0,
+  hive: 0,
+  hive_consensus: 0,
+  consensus_unstaking: 0,
+  pending_hbd_unstaking: 0,
+}
+
+/** Everything lib/funds.js needs to plan a payment; null until Magi has answered. */
+const toFunds = ({ balances, rc, l1 }) =>
+  balances && {
+    magi: {
+      hive: Number(balances.hive) || 0,
+      hbd: Number(balances.hbd) || 0,
+      hbd_savings: Number(balances.hbd_savings) || 0,
+    },
+    l1: { hive: toMilli(l1?.hive), hbd: toMilli(l1?.hbd) },
+    rc: Number(rc?.amount) || 0,
+  }
+
 export function AccountBalanceProvider({ children, pollInterval = 60_000 }) {
   const { user } = useAioha()
-  const normalizedUser = useMemo(() => {
-    if (!user) return null
-    return user.startsWith('hive:') ? user : `hive:${user}`
-  }, [user])
+  const { networkConfig } = useNetworkType()
+  const { hiveApi } = networkConfig
+  const account = user ? user.replace(/^hive:/, '') : null
 
   const { runQuery } = useVscQuery()
   const runQueryRef = useRef(runQuery)
-  const isMountedRef = useRef(true)
+  runQueryRef.current = runQuery
+
+  // The account on screen; an answer for a previous one is dropped.
+  const accountRef = useRef(null)
   const lastFetchRef = useRef(0)
-  const [state, setState] = useState({
-    loading: Boolean(normalizedUser),
-    balances: null,
-    rc: null,
-  })
+  const latestRef = useRef(EMPTY)
+  const [state, setState] = useState({ ...EMPTY, loading: Boolean(account) })
 
-  useEffect(() => {
-    runQueryRef.current = runQuery
-  }, [runQuery])
-
-  useEffect(() => {
-    return () => {
-      isMountedRef.current = false
-    }
-  }, [])
-
-  const fetchBalances = useCallback(
+  /** Resolves to the funds after the refresh, or null when they are unknown. */
+  const refresh = useCallback(
     async ({ withLoading = false, force = false } = {}) => {
-      if (!normalizedUser) return
+      if (!account) return null
       const now = Date.now()
-      if (!force && now - lastFetchRef.current < pollInterval) {
-        return
-      }
+      if (!force && now - lastFetchRef.current < pollInterval) return toFunds(latestRef.current)
       lastFetchRef.current = now
-      if (withLoading) {
-        setState((prev) => ({ ...prev, loading: true }))
+      if (withLoading) setState((prev) => ({ ...prev, loading: true }))
+
+      const [{ data, error }, l1] = await Promise.all([
+        runQueryRef.current(QUERY_ACC_BAL, { acc: `hive:${account}` }),
+        // Without Hive the terminal still works with what is on Magi.
+        fetchHiveBalances(hiveApi, account).catch(() => null),
+      ])
+      if (accountRef.current !== account) return null
+
+      const isLoaded = !error && data?.rc
+      latestRef.current = {
+        loading: false,
+        balances: isLoaded ? data.bal ?? NO_BALANCE : latestRef.current.balances,
+        rc: isLoaded ? data.rc : latestRef.current.rc,
+        l1,
       }
-      const { data, error } = await runQueryRef.current(QUERY_ACC_BAL, { acc: normalizedUser })
-      if (!isMountedRef.current) return
-      if (!error && data?.bal && data?.rc) {
-        setState({ loading: false, balances: data.bal, rc: data.rc })
-      } else if (withLoading) {
-        setState((prev) => ({ ...prev, loading: false }))
-      }
+      setState(latestRef.current)
+      return toFunds(latestRef.current)
     },
-    [normalizedUser, pollInterval],
+    [account, hiveApi, pollInterval],
   )
 
   useEffect(() => {
-    if (!normalizedUser) {
-      setState({ loading: false, balances: null, rc: null })
-      return
+    accountRef.current = account
+    latestRef.current = EMPTY
+    setState({ ...EMPTY, loading: Boolean(account) })
+    if (!account) return
+    refresh({ force: true })
+    const intervalId = setInterval(refresh, pollInterval)
+    return () => {
+      clearInterval(intervalId)
+      accountRef.current = null
     }
-    fetchBalances({ withLoading: true, force: true })
-  }, [normalizedUser, fetchBalances])
+  }, [account, pollInterval, refresh])
 
-  useEffect(() => {
-    if (!normalizedUser) return
-    const intervalId = setInterval(() => {
-      fetchBalances()
-    }, pollInterval)
-    return () => clearInterval(intervalId)
-  }, [normalizedUser, pollInterval, fetchBalances])
+  const contextValue = useMemo(() => {
+    const funds = toFunds(state)
+    return { ...state, funds, spendable: spendableOf(funds), refresh }
+  }, [state, refresh])
 
-  const contextValue = useMemo(
-    () => ({
-      loading: state.loading,
-      balances: state.balances,
-      rc: state.rc,
-      refresh: (options) => fetchBalances(options),
-    }),
-    [state, fetchBalances],
-  )
-
-  return (
-    <AccountBalanceContext.Provider value={contextValue}>
-      {children}
-    </AccountBalanceContext.Provider>
-  )
+  return <AccountBalanceContext.Provider value={contextValue}>{children}</AccountBalanceContext.Provider>
 }
 
+/**
+ * balances: what is on Magi, raw. l1: what is in the Hive wallet.
+ * spendable: both together, for checking whether something is affordable.
+ */
 export function useAccountBalances() {
   return useContext(AccountBalanceContext)
 }

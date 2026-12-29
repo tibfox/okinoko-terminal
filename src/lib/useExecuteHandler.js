@@ -2,7 +2,9 @@ import { useState, useEffect, useMemo, useRef, useContext, useCallback } from 'p
 import { KeyTypes } from '@aioha/aioha'
 import { useAioha } from '@aioha/providers/react'
 import { playBeep } from './beep.js'
-import { useVscQuery } from './useVscQuery.js'
+import { callOp, costsOf, DEFAULT_RC_LIMIT, depositOps, outputIdOf, planTopUp } from './funds.js'
+import { useAccountBalances } from '../components/terminal/providers/AccountBalanceProvider.jsx'
+import { useNetworkType } from '../components/terminal/providers/NetworkTypeProvider.jsx'
 
 import { TransactionContext } from '../transactions/context';
 
@@ -32,14 +34,12 @@ const TONE_COUNT = 2
 const TONE_PAUSE = 300 // ms between tones to keep the cue snappy
 
 
-const RC_LIMIT_DEFAULT = 10000
-
 const resolveRcLimit = (val) => {
   const num = Number(val)
   if (Number.isFinite(num) && num > 0) {
     return Math.floor(num)
   }
-  return RC_LIMIT_DEFAULT
+  return DEFAULT_RC_LIMIT
 }
 
 const attachRcLimit = (payload, rcLimit) => {
@@ -54,14 +54,15 @@ export default function useExecuteHandler({ contract, fn, params, disablePreview
   const { openPopup } = useContext(PopupContext)
 
   const { aioha, user } = useAioha()
-  const { runQuery } = useVscQuery()
   const { addTransaction } = useContext(TransactionContext);
 
   const [pending, setPending] = useState(false)
   const [waiting, setWaiting] = useState(false)
   const [waitingDots, setWaitingDots] = useState('')
   const intervalRef = useRef(null)
-  const [balances, setBalances] = useState({ hive: 0, hbd: 0, hbd_savings: 0 })
+  // What the user can pay with: Magi plus what the Hive wallet can add to it.
+  const { funds, spendable: balances, refresh: refreshBalances } = useAccountBalances()
+  const { networkConfig } = useNetworkType()
 
   // Ref to store pending transaction params when login is required
   const pendingTxRef = useRef(null)
@@ -83,44 +84,6 @@ export default function useExecuteHandler({ contract, fn, params, disablePreview
       setTimeout(() => playBeep(successBeep + i * 80, successLength + i * successLength, 'sawtooth'), i * interval)
     }
   }, [])
-
-  const hiveUser = user?.startsWith('hive:') ? user : user ? `hive:${user}` : ''
-
-  // === Fetch HIVE/HBD balances once user is known ===
-  useEffect(() => {
-    async function fetchBalances() {
-      if (!user) {
-        console.log('[useExecuteHandler] No user, skipping balance fetch')
-        return
-      }
-      console.log('[useExecuteHandler] Fetching balances for user:', hiveUser)
-      const QUERY = `
-        query GetBalances($acc: String!) {
-          bal: getAccountBalance(account: $acc) {
-            hive
-            hbd
-            hbd_savings
-          }
-        }
-      `
-      const { data, error } = await runQuery(QUERY, { acc: hiveUser })
-      if (error) {
-        console.error('[useExecuteHandler] Error fetching balances:', error)
-      }
-      if (!error && data?.bal) {
-        const newBalances = {
-          hive: Number(data.bal.hive) / 1000,
-          hbd: Number(data.bal.hbd) / 1000,
-          hbd_savings: Number(data.bal.hbd_savings) / 1000,
-        }
-        console.log('[useExecuteHandler] Balances fetched:', newBalances)
-        setBalances(newBalances)
-      } else {
-        console.log('[useExecuteHandler] No balance data returned')
-      }
-    }
-    fetchBalances()
-  }, [user])
 
   // Waiting animation
   useEffect(() => {
@@ -736,27 +699,18 @@ export default function useExecuteHandler({ contract, fn, params, disablePreview
   // State to track if login is required for a pending transaction
   const [loginRequired, setLoginRequired] = useState(false)
 
-  /**
-   * Called when user successfully logs in - executes the pending transaction
-   */
-  const executePendingTransaction = useCallback(() => {
-    const storedParams = pendingTxRef.current
-    if (storedParams) {
-      pendingTxRef.current = null
-      setLoginRequired(false)
-      // Use setTimeout to ensure state is updated before executing
-      setTimeout(() => {
-        executeTransaction(storedParams)
-      }, 100)
-    }
-  }, [])
+  // Always the function of the latest render, which knows the current user and balance.
+  const executeRef = useRef(null)
+  executeRef.current = executeTransaction
 
-  // Watch for user login and execute pending transaction
+  // Send what was waiting for the login, once the balance of the new user is known.
   useEffect(() => {
-    if (user && pendingTxRef.current && loginRequired) {
-      executePendingTransaction()
-    }
-  }, [user, loginRequired, executePendingTransaction])
+    if (!user || !funds || !loginRequired || !pendingTxRef.current) return
+    const storedParams = pendingTxRef.current
+    pendingTxRef.current = null
+    setLoginRequired(false)
+    executeRef.current(storedParams)
+  }, [user, funds, loginRequired])
 
   /**
    * Shows a login required state and stores the pending transaction
@@ -766,6 +720,27 @@ export default function useExecuteHandler({ contract, fn, params, disablePreview
     pendingTxRef.current = effectiveParams
     setLoginRequired(true)
   }, [])
+
+  const account = (user || '').replace(/^hive:/, '')
+
+  /**
+   * The Hive transfers that have to go ahead of a call, from fresh balances.
+   * Throws when both wallets together cannot pay for it.
+   */
+  async function planDeposits(intents, rcLimit) {
+    const costs = costsOf(intents)
+    if (!Object.values(costs).some(Boolean)) return []
+    const fresh = await refreshBalances({ force: true })
+    if (!fresh) throw new Error('Could not read your balance. Please try again.')
+
+    const { deposit, missing } = planTopUp(costs, fresh, rcLimit)
+    if (missing.length) {
+      throw new Error(`Not enough ${missing.join(' and ').toUpperCase()} on Magi and Hive together`)
+    }
+    const ops = depositOps(account, deposit, networkConfig.hiveSymbols)
+    ops.forEach(([, transfer]) => appendLog(`▶ Includes a deposit of ${transfer.amount} from Hive to Magi`))
+    return ops
+  }
 
   /**
    * Internal function to execute the transaction (called after login check passes)
@@ -824,14 +799,23 @@ export default function useExecuteHandler({ contract, fn, params, disablePreview
       const payloadWithRc = attachRcLimit(payload, rcLimit)
 
       console.log('[useExecuteHandler] Payload:', payload, ' Intents:', intents, ' Action:', action)
-      const res = await aioha.vscCallContract(
-        contract.vscId,
-        action,
-        payloadWithRc,
-        rcLimit,
-        intents,
-        KeyTypes.Active
-      )
+      const deposits = await planDeposits(intents, rcLimit)
+      const res = deposits.length
+        ? await aioha.signAndBroadcastTx(
+            [
+              ...deposits,
+              callOp(account, {
+                netId: networkConfig.vscNetworkId,
+                contractId: contract.vscId,
+                action,
+                payload: payloadWithRc,
+                rcLimit,
+                intents,
+              }),
+            ],
+            KeyTypes.Active
+          )
+        : await aioha.vscCallContract(contract.vscId, action, payloadWithRc, rcLimit, intents, KeyTypes.Active)
 
       if (res?.success) {
         playBeep(successBeep, successLength, 'sawtooth')
@@ -859,14 +843,17 @@ export default function useExecuteHandler({ contract, fn, params, disablePreview
           onTransactionSigned(action, txid)
         }
 
+        refreshBalances({ force: true })
         addTransaction({
           id: txid,
+          outputId: outputIdOf(txid, deposits.length),
           status: 'pending',
           startedAt: Date.now(),
           action: action,
           payload: payloadWithRc,
           onStatus: (status, result) => {
             if (status === 'success') {
+              refreshBalances({ force: true })
               playSuccessChime()
               appendLog('⬢ Magi: contract executed successfully.')
               if (result) appendLog('🗒 Magi: Return: ' + result)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import GamblingInfoIcon from '../common/GamblingInfoIcon.jsx'
+import TopUpNote from '../common/TopUpNote.jsx'
 import { useAccountBalances } from '../terminal/providers/AccountBalanceProvider.jsx'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
 import Notice from '../ui/Notice.jsx'
@@ -12,12 +13,12 @@ const toAmount = (value) => {
 
 export default function GameJoin({ game, setParams, onBalanceCheck }) {
   const symbols = useAssetSymbols()
-  const { balances } = useAccountBalances()
+  const { spendable } = useAccountBalances()
   const [paysFirstMove, setPaysFirstMove] = useState(false)
 
   const isHbd = (game?.asset || 'HIVE').toUpperCase() === 'HBD'
   const asset = isHbd ? symbols.HBD : symbols.HIVE
-  const available = Number((isHbd ? balances?.hbd : balances?.hive) ?? 0) / 1000
+  const available = isHbd ? spendable.hbd : spendable.hive
   const bet = toAmount(game?.bet)
   const firstMovePrice = toAmount(game?.firstMovePurchase)
   const total = bet + (paysFirstMove ? firstMovePrice : 0)
@@ -64,7 +65,8 @@ export default function GameJoin({ game, setParams, onBalanceCheck }) {
           </tr>
         </tbody>
       </table>
-      {isInsufficient && <Notice>Insufficient balance: you have {money(available)}.</Notice>}
+      {isInsufficient && <Notice>Insufficient balance: you have {money(available)} on Magi and Hive.</Notice>}
+      {!isInsufficient && <TopUpNote amount={total} asset={isHbd ? 'hbd' : 'hive'} />}
       {firstMovePrice > 0 && (
         <div className="line p-3 col gap-2">
           <p className="m-0">
