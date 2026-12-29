@@ -67,7 +67,7 @@ export function TransactionProvider({ children }) {
 
     const interval = setInterval(async () => {
       for (const tx of pendingTxs) {
-        const { status, result } = await checkTxStatus(tx.id);
+        const { status, result } = await checkTxStatus(tx.outputId ?? tx.id);
         if (status === "pending") continue;
 
         dispatch({

@@ -4,7 +4,7 @@ import Button from '../ui/Button.jsx'
 const LINE_TONE = { '⬢': 'ok', '✘': 'err' }
 const NEAR_BOTTOM_PX = 60
 
-export default function ExecutePreview({ jsonPreview, logs }) {
+export default function ExecutePreview({ preview, logs }) {
   const logRef = useRef(null)
   const [isPinned, setIsPinned] = useState(true)
 
@@ -27,7 +27,7 @@ export default function ExecutePreview({ jsonPreview, logs }) {
     <div className="console-stack">
       <section className="panel">
         <h2 className="panel__header">Payload preview</h2>
-        <div className="panel__body console console--payload">{jsonPreview}</div>
+        <div className="panel__body console console--payload">{preview}</div>
       </section>
       <section className="panel panel--fill">
         <h2 className="panel__header">

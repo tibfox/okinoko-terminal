@@ -9,9 +9,6 @@ import {
   faCircleDot,
   faTableCells,
   faTableCellsLarge,
-  faArrowUp,
-  faDragon,
-  faCubes,
 } from '@fortawesome/free-solid-svg-icons'
 
 // Map icon names from contracts.json to actual FontAwesome icons
@@ -21,9 +18,6 @@ const iconMap = {
   faTableCells,
   faTableCellsLarge,
   faDice,
-  faArrowUp,
-  faDragon,
-  faCubes,
 }
 import { useAioha } from '@aioha/react-ui'
 import Group from '../ui/Group.jsx'
@@ -170,8 +164,6 @@ function FunctionGridInner({ selectedContract, fnName, setFnName }) {
     return groups
   }, [selectedContract])
 
-  const isGoraku = selectedContract?.name?.toLowerCase().includes('goraku')
-
   const renderTiles = (fns) =>
     fns.map((fn) => {
       const isGame = fn.parse === 'game'
@@ -185,7 +177,6 @@ function FunctionGridInner({ selectedContract, fnName, setFnName }) {
           setFnName={setFnName}
           gameTypeId={gameTypeId}
           user={normalizedUser}
-          isGoraku={isGoraku}
         />
       )
     })
@@ -222,7 +213,7 @@ export default function FunctionGrid(props) {
   )
 }
 
-function FunctionTile({ fn, fnName, setFnName, gameTypeId, user, isGoraku }) {
+function FunctionTile({ fn, fnName, setFnName, gameTypeId, user }) {
   const isGame = fn.parse === 'game'
   const isSelected = fnName === fn.name
 
@@ -269,8 +260,6 @@ function FunctionTile({ fn, fnName, setFnName, gameTypeId, user, isGoraku }) {
     return gamesWithoutPendingMoves.length
   }, [data?.myTurn, txState?.queue])
 
-  const showsCounts = isGame && !isGoraku
-
   return (
     <button
       type="button"
@@ -285,7 +274,7 @@ function FunctionTile({ fn, fnName, setFnName, gameTypeId, user, isGoraku }) {
         <FontAwesomeIcon icon={isGame ? (iconMap[fn.icon] ?? faDice) : faTerminal} />
       </span>
       <span className="tile__name">{fn.friendlyName}</span>
-      {showsCounts && (
+      {isGame && (
         <span className="tile__note">
           {myTurnCount > 0 && <span className="tile__alert">Your turn: {myTurnCount}<br /></span>}
           {activeCount} active, {lobbyCount} open

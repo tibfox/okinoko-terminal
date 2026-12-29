@@ -2,6 +2,7 @@ import { useRef } from 'preact/hooks'
 import { useDeviceBreakpoint } from '../../hooks/useDeviceBreakpoint.js'
 import { useDebugConsole } from '../DebugConsole.jsx'
 import BackgroundEffect from '../backgrounds/BackgroundEffect.jsx'
+import CommandLine from './CommandLine.jsx'
 import { DesktopAreaContext, useElementSize } from './desktopArea.js'
 import { DesktopStatusLine, MobileStatusLine } from './StatusLine.jsx'
 import TerminalWindow from './TerminalWindow.jsx'
@@ -44,13 +45,14 @@ export default function Shell({ children }) {
             <TerminalWindow windowId="account-data" title="Account"><AccountDataPanel /></TerminalWindow>
             <TerminalWindow windowId="tx-monitor" title="Transactions"><TransactionList /></TerminalWindow>
           </Desktop>
+          <CommandLine isBar />
           <DesktopStatusLine />
         </div>
         <div className="bezel__foot">
           <span>ŌKINOKO MODEL 7 - MAGI UPLINK</span>
           <span>
             CREATED BY <Link href="https://ecency.com/@tibfox">@TIBFOX</Link> - POWERED BY{' '}
-            <Link href="https://magi.eco">MAGI</Link> AND <Link href="https://hive.io">HIVE</Link>
+            <Link href="https://magiprotocol.com">MAGI</Link> AND <Link href="https://hive.io">HIVE</Link>
           </span>
           <span className="bezel__power">PWR</span>
         </div>

@@ -1,4 +1,4 @@
-import { PIE_COLORS } from './daoHelpers.js'
+export const PIE_COLORS = ['var(--accent)', 'var(--info)', 'var(--ok)', 'var(--alt)', 'var(--err)', 'var(--bright)', 'var(--line-strong)']
 
 /** Ring chart; the parts' percentages add up to 100 at most. */
 export default function PollPie({ parts, size = 120 }) {

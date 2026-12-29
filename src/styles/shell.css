@@ -321,6 +321,7 @@ body::after {
 }
 
 .window__body {
+  container: window / inline-size;
   position: relative;
   flex: 1;
   min-height: 0;
@@ -459,4 +460,85 @@ body::after {
   to {
     clip-path: inset(0);
   }
+}
+
+/* --- command line --- */
+
+.cli {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cli--bar {
+  position: relative;
+  z-index: var(--z-bar);
+  flex: none;
+}
+
+.cli__output {
+  height: min(50vh, 420px);
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  background: var(--well);
+}
+
+.cli--bar .cli__output {
+  position: absolute;
+  inset: auto 0 100%;
+  height: auto;
+  max-height: min(50vh, 420px);
+  border-width: 2px 0;
+  border-color: var(--accent);
+  box-shadow: 0 -8px 30px var(--glow);
+}
+
+.cli__line {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+button.cli__line:hover,
+button.cli__line:focus-visible {
+  background: var(--raise);
+  color: var(--bright);
+}
+
+.cli__prompt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--bar);
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  background: var(--well);
+  color: var(--accent);
+}
+
+.cli--bar .cli__prompt {
+  border-width: 1px 0 0;
+}
+
+.cli__prompt input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--bright);
+  font: inherit;
+  caret-shape: block;
+  caret-color: var(--accent);
+}
+
+.cli__prompt input::placeholder {
+  color: var(--dim);
 }

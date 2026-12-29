@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- The page behind /game/12 and the like. nginx.conf fills in the __WORDS__,
+     so that sites can show a preview. People are sent on to the terminal. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>__TITLE__</title>
+    <meta name="description" content="__TEXT__" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Ōkinoko Terminal" />
+    <meta property="og:title" content="__TITLE__" />
+    <meta property="og:description" content="__TEXT__" />
+    <meta property="og:url" content="https://__HOST__/__TYPE__/__ID__" />
+    <meta property="og:image" content="https://__HOST__/share/__TYPE__.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>location.replace('/#__TYPE__/__ID__')</script>
+  </head>
+  <body style="background: #060300; color: #ffb000; font-family: monospace">
+    <p><a href="/#__TYPE__/__ID__" style="color: inherit">Open __TITLE__</a></p>
+  </body>
+</html>

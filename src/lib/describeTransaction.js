@@ -56,3 +56,31 @@ export function amountLabel(tx) {
   const { limit, token } = allowance?.args ?? allowance ?? {}
   return limit == null ? '' : withAsset(limit, token)
 }
+
+const ACTION_LABELS = {
+  g_create: 'Create game',
+  g_join: 'Join game',
+  g_move: 'Move',
+  g_swap: 'Opening move',
+  g_resign: 'Resign',
+  g_timeout: 'Claim timeout',
+  join_lottery: 'Buy lottery tickets',
+  e_create: 'Create escrow',
+  e_decide: 'Decide escrow',
+  project_create: 'Create DAO',
+  project_join: 'Join DAO',
+  project_leave: 'Leave DAO',
+  project_funds: 'Add money to DAO',
+  proposals_vote: 'Vote',
+  proposal_create: 'Create proposal',
+  proposal_tally: 'Count votes',
+  proposal_execute: 'Run proposal',
+  proposal_cancel: 'Cancel proposal',
+}
+
+/** "g_move" -> "Move", "create_lottery" -> "Create lottery" */
+export const actionLabel = (action = '') => {
+  if (ACTION_LABELS[action]) return ACTION_LABELS[action]
+  const words = action.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}

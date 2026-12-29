@@ -1,12 +1,15 @@
+import { depositOp } from '../../../lib/walletOps.js'
+import { useAssetSymbols, useNetworkType } from '../providers/NetworkTypeProvider.jsx'
 import TransferForm from './TransferForm.jsx'
-
-const GATEWAY = 'vsc.gateway'
 
 export default function DepositPopup({ onClose, aioha, user }) {
   const account = (user || 'unknown').replace(/^hive:/, '')
 
+  const { HBD } = useAssetSymbols()
+  const { networkConfig } = useNetworkType()
+
   const buildOps = ({ amount, asset, receiver }) => [
-    ['transfer', { from: account, to: GATEWAY, amount: `${amount} ${asset}`, memo: `to=${receiver}` }],
+    depositOp(account, networkConfig, { amount, asset: asset === HBD ? 'hbd' : 'hive', receiver }),
   ]
 
   return (

@@ -7,7 +7,6 @@ import { useState, useCallback, useMemo } from 'preact/hooks'
  * @param {Array} options.steps - Array of step definitions { id, title, description }
  * @param {Object} options.params - Current form parameters
  * @param {Array} options.parameters - Parameter definitions from contracts.json
- * @param {Function} options.validateField - Optional custom validation function (param, value) => boolean
  * @param {Function} options.validateStep - Optional step-level validation function (stepId) => { valid: boolean, issues?: string[] }
  * @returns {Object} Wizard state and controls
  */
@@ -15,7 +14,6 @@ export function useWizard({
   steps = [],
   params = {},
   parameters = [],
-  validateField,
   validateStep,
 }) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0)
@@ -81,29 +79,17 @@ export function useWizard({
 
     const stepParams = getStepParameters(stepId)
 
-    // Check all fields - custom validators can make non-mandatory fields required
     for (const p of stepParams) {
       if (p.readOnly) continue
       const value = params[p.name] ?? params[p.payloadName]
 
-      // Check custom validator first
-      if (validateField) {
-        const customResult = validateField(p, value)
-        // If custom validator returns a boolean, use it
-        if (customResult !== undefined) {
-          if (!customResult) return false
-          continue // Custom validator passed, move to next field
-        }
-      }
-
-      // Fall back to default validation for mandatory fields
       if (p.mandatory && !defaultValidateField(p, value)) {
         return false
       }
     }
 
     return true
-  }, [getStepParameters, params, validateField, validateStep, defaultValidateField])
+  }, [getStepParameters, params, validateStep, defaultValidateField])
 
   // Get validation issues for a step (excludes readOnly fields since user can't fix them)
   const getStepValidationIssues = useCallback((stepId) => {
@@ -128,32 +114,16 @@ export function useWizard({
       if (param.readOnly) continue
       const value = params[param.name] ?? params[param.payloadName]
 
-      // Check custom validator first
-      if (validateField) {
-        const customResult = validateField(param, value)
-        // If custom validator returns a boolean, use it
-        if (customResult !== undefined) {
-          if (!customResult) {
-            issues.push({
-              param: param.name,
-              message: `${param.name} is required`
-            })
-          }
-          continue // Custom validator handled this field
-        }
-      }
-
-      // Fall back to default validation for mandatory fields
       if (param.mandatory && !defaultValidateField(param, value)) {
         issues.push({
           param: param.name,
-          message: `${param.name} is required`
+          message: `"${param.name}" is missing.`
         })
       }
     }
 
     return issues
-  }, [getStepParameters, params, validateField, validateStep, defaultValidateField])
+  }, [getStepParameters, params, validateStep, defaultValidateField])
 
   // Check if current step can proceed
   const canProceed = useMemo(() => {

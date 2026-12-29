@@ -1,7 +1,7 @@
 import { useMemo } from 'preact/hooks'
 import { DEEP_LINK_TYPES } from '../../../hooks/useDeepLink.js'
 import { formatUTC } from '../../../lib/friendlyDates.js'
-import CopyUrlButton from '../../common/CopyUrlButton.jsx'
+import ShareButton from '../../common/ShareButton.jsx'
 import Button from '../../ui/Button.jsx'
 import { Collapsible } from '../../ui/Collapsible.jsx'
 import DataTable from '../../ui/DataTable.jsx'
@@ -71,7 +71,9 @@ export default function GameDetails({ game, opponentName, isMyTurn, swapInfo, on
     <div className="fill">
       <h2 className="heading">
         <span className="grow truncate">{game.name || `Game #${game.id}`}</span>
-        <CopyUrlButton type={DEEP_LINK_TYPES.GAME} id={game.id} />
+        {hasOpponent
+          ? <ShareButton type={DEEP_LINK_TYPES.GAME} id={game.id} text="Watch this game on the Ōkinoko Terminal:" />
+          : <ShareButton type={DEEP_LINK_TYPES.GAME} id={game.id} label="Challenge a friend" variant="primary" />}
       </h2>
 
       <table className="kv">

@@ -11,6 +11,7 @@ import Notice from '../ui/Notice.jsx'
 import SortButton from '../ui/SortButton.jsx'
 import TextField from '../ui/TextField.jsx'
 import { LOBBY_QUERY, ACTIVE_GAMES_FOR_PLAYER_QUERY } from '../../data/inarow_gql.js'
+import TopUpNote from '../common/TopUpNote.jsx'
 import { useAccountBalances } from '../terminal/providers/AccountBalanceProvider.jsx'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
 import GamblingInfoIcon from '../common/GamblingInfoIcon.jsx'
@@ -98,14 +99,7 @@ export default function GameSelect({ user, fn, onGameSelected, params, setParams
   // UI mode: create | continue | join
   const [view, setView] = useState('continue')
 
-  const { balances: accountBalances } = useAccountBalances()
-  const balances = useMemo(() => {
-    if (!accountBalances) return { hive: 0, hbd: 0 }
-    return {
-      hive: Number(accountBalances.hive ?? 0) / 1000,
-      hbd: Number(accountBalances.hbd ?? 0) / 1000,
-    }
-  }, [accountBalances])
+  const { spendable: balances } = useAccountBalances()
 
   useEffect(() => {
     if (!gameTypeId) {
@@ -412,6 +406,7 @@ export default function GameSelect({ user, fn, onGameSelected, params, setParams
           <span className={exceeds ? 'err' : 'dim'}>
             Available: {available.toFixed(3)} {current.asset === 'HBD' ? assetSymbols.HBD : assetSymbols.HIVE}
           </span>
+          {!exceeds && <TopUpNote amount={current.amount} asset={current.asset} />}
           {betDefined && (
             <Switch
               name="Let the other player buy the first move?"

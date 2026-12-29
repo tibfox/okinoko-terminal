@@ -1,14 +1,16 @@
 {
   "name": "Ōkinoko ShinDAO [beta]",
   "id": 2,
-  "vscId": "vsc1Ba9AyyUcMnYVoDVsjoJztnPFHNxQwWBPsb",
-  "owner": "tibfox.vsc",
-  "deployedOn": "2025-11-28T22:20:57",
+  "key": "dao",
+  "vscId": null,
+  "testnetVscId": "vsc1BjuZoCMFr1VPbXubc2N8G8HD5UFjwe7ENz",
+  "testnetOnly": true,
+  "owner": "tibfox",
+  "deployedOn": "2026-07-23T19:59:27",
   "verifiedOn": "unverified",
   "description": "Create your own DAO with your own rules!",
   "icon": "faPeopleGroup",
   "kanji": "真道",
-  "devOnly": true,
   "functions": [
     {
       "name": "project_create",
@@ -67,15 +69,6 @@
           "wizardStep": "basic"
         },
         {
-          "name": "Project URL",
-          "payloadName": "url",
-          "type": "string",
-          "mandatory": false,
-          "hintText": "Optional URL for this DAO",
-          "sortIndex": 2,
-          "wizardStep": "basic"
-        },
-        {
           "name": "Voting System",
           "payloadName": "votingSystem",
           "type": "bool",
@@ -94,8 +87,8 @@
           "payloadName": "threshold",
           "type": "number",
           "mandatory": false,
-          "hintText": "This is the percentage where a proposal is considered passed. Defaults to 50.01%",
-          "min": 0.1,
+          "hintText": "How much of all members (or all stake) has to agree, not only of those who vote. Defaults to 50.01%.",
+          "min": 1,
           "max": 100,
           "default": 50.01,
           "sortIndex": 4,
@@ -106,8 +99,8 @@
           "payloadName": "quorum",
           "type": "number",
           "mandatory": false,
-          "hintText": "This is the minimum percentage of total stake/members that need to vote for a proposal to be valid. Defaults to 50.01%",
-          "min": 0.1,
+          "hintText": "How many of the members have to vote for the result to count. Defaults to 50.01%.",
+          "min": 1,
           "max": 100,
           "default": 50.01,
           "sortIndex": 5,
@@ -116,30 +109,38 @@
         {
           "name": "Proposal Duration (hours)",
           "payloadName": "proposalDuration",
-          "type": "number",
+          "type": "int",
           "mandatory": false,
           "hintText": "This is the duration for which a proposal is open for voting. Defaults to 24 hours.",
           "default": 24,
           "sortIndex": 6,
-          "wizardStep": "voting"
+          "wizardStep": "voting",
+          "min": 1,
+          "max": 2160
         },
         {
           "name": "Execution Delay (hours)",
           "payloadName": "executionDelay",
-          "type": "number",
+          "type": "int",
           "mandatory": false,
-          "hintText": "This is the delay before a proposal is executed after it is approved.",
+          "hintText": "How long an approved proposal waits before it can run. Defaults to 4 hours.",
           "sortIndex": 7,
-          "wizardStep": "economics"
+          "wizardStep": "economics",
+          "min": 0,
+          "max": 87600,
+          "default": "4"
         },
         {
           "name": "Leave Cooldown (hours)",
           "payloadName": "leaveCooldown",
-          "type": "number",
+          "type": "int",
           "mandatory": false,
-          "hintText": "This is the cooldown period after leaving the DAO before rejoining.",
+          "hintText": "How long members wait between asking to leave and getting their stake back. Defaults to 24 hours.",
           "sortIndex": 8,
-          "wizardStep": "economics"
+          "wizardStep": "economics",
+          "min": 0,
+          "max": 87600,
+          "default": "24"
         },
         {
           "name": "Proposal Cost",
@@ -148,16 +149,20 @@
           "mandatory": false,
           "hintText": "This is the cost associated with submitting a proposal. This cost is added to the project the treasury.",
           "sortIndex": 9,
-          "wizardStep": "economics"
+          "wizardStep": "economics",
+          "min": 0,
+          "default": "0"
         },
         {
           "name": "Minimum Stake Amount",
           "payloadName": "stakeMin",
           "type": "number",
           "mandatory": false,
-          "hintText": "This is the minimum amount of stake required to participate in the DAO. For democratic DAOs, this is the exact member fee.",
+          "hintText": "What it costs to join. It is paid back when a member leaves. Without it joining is free. Needed for stake-weighted voting.",
           "sortIndex": 10,
-          "wizardStep": "economics"
+          "wizardStep": "economics",
+          "min": 0,
+          "default": "0"
         },
         {
           "name": "Membership NFT Contract",
@@ -180,34 +185,11 @@
         {
           "name": "Membership NFT Token ID",
           "payloadName": "membershipNftId",
-          "type": "number",
+          "type": "string",
           "mandatory": false,
           "hintText": "This is the ID of the membership NFT. The NFT needs to be an editioned NFT.",
           "sortIndex": 13,
           "wizardStep": "membership"
-        },
-        {
-          "name": "Membership Payload Format ({nft}|{caller})",
-          "payloadName": "membershipPayloadFormat",
-          "type": "string",
-          "mandatory": false,
-          "hintText": "This is the format for the membership NFT payload.",
-          "sortIndex": 14,
-          "wizardStep": "membership"
-        },
-        {
-          "name": "Proposal Creator Restriction",
-          "payloadName": "creatorRestriction",
-          "type": "bool",
-          "mandatory": true,
-          "hintText": "Restrict proposal creation to members only or allow the public.",
-          "boolFalse": "Only Members can create Proposals",
-          "boolTrue": "public",
-          "default": false,
-          "sortIndex": 15,
-          "displayTrue": "Public",
-          "displayFalse": "Members only",
-          "wizardStep": "voting"
         },
         {
           "name": "Project Metadata",
@@ -219,160 +201,45 @@
           "wizardStep": "basic"
         },
         {
+          "name": "Proposal Creator Restriction",
+          "payloadName": "creatorRestriction",
+          "type": "bool",
+          "mandatory": true,
+          "hintText": "Restrict proposal creation to members only or allow the public.",
+          "boolFalse": "1",
+          "boolTrue": "0",
+          "default": false,
+          "sortIndex": 15,
+          "displayTrue": "Public",
+          "displayFalse": "Members only",
+          "wizardStep": "voting"
+        },
+        {
+          "name": "Membership Payload Format ({nft}|{caller})",
+          "payloadName": "membershipPayloadFormat",
+          "type": "string",
+          "mandatory": false,
+          "hintText": "This is the format for the membership NFT payload.",
+          "sortIndex": 14,
+          "wizardStep": "membership"
+        },
+        {
+          "name": "Project URL",
+          "payloadName": "url",
+          "type": "string",
+          "mandatory": false,
+          "hintText": "Optional URL for this DAO",
+          "sortIndex": 2,
+          "wizardStep": "basic"
+        },
+        {
           "name": "Initial deposit (stake + treasury)",
           "payloadName": "vscIntent",
           "type": "vscIntent",
           "mandatory": false,
-          "hintText": "This is the initial deposit for the project. Excess funds beyond the minimum stake amount will go to the treasury.",
+          "hintText": "What you pay in as the first member. It must cover the minimum stake, the rest goes to the treasury. The asset you choose here is the one the DAO uses.",
           "sortIndex": 17,
           "wizardStep": "economics"
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Projects"
-    },
-    {
-      "name": "project_join",
-      "friendlyName": "Join DAO",
-      "description": "Validates membership requirements (NFT gate if configured) and stakes via transfer.allow.",
-      "parse": "raw",
-      "parameters": [
-        {
-          "name": "Project Id",
-          "payloadName": "id",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the project you want to join.",
-          "sortIndex": 1
-        },
-        {
-          "name": "transfer.allow intent (membership stake)",
-          "payloadName": "vscIntent",
-          "type": "vscIntent",
-          "mandatory": true,
-          "hintText": "This is the membership fee. For democratic DAOs this needs to equal the minimum stake amount.",
-          "sortIndex": 2
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Projects"
-    },
-    {
-      "name": "project_leave",
-      "friendlyName": "Leave DAO",
-      "description": "Requests exit (or finalizes it after cooldown) and withdraws stake when safe.",
-      "parse": "raw",
-      "parameters": [
-        {
-          "name": "Project Id",
-          "payloadName": "id",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the project you want to leave.",
-          "sortIndex": 1
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Projects"
-    },
-    {
-      "name": "project_funds",
-      "friendlyName": "Add Funds",
-      "description": "Adds funds to personal stake or the treasury using transfer.allow; democratic DAOs can only top up the treasury.",
-      "parse": "csv",
-      "delimiter": "|",
-      "excludeKeys": true,
-      "parameters": [
-        {
-          "name": "Project Id",
-          "payloadName": "projectId",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the project you want to add funds to.",
-          "sortIndex": 1
-        },
-        {
-          "name": "Add To Stake? (true/false)",
-          "payloadName": "toStake",
-          "type": "bool",
-          "boolTrue": "true",
-          "boolFalse": "false",
-          "asString": true,
-          "mandatory": true,
-          "hintText": "Indicates whether the funds should be added to the personal stake or the treasury.",
-          "sortIndex": 2
-        },
-        {
-          "name": "Deposit amount / asset",
-          "payloadName": "vscIntent",
-          "type": "vscIntent",
-          "mandatory": true,
-          "hintText": "This is the amount and asset you want to deposit. The asset must match the project's asset.",
-          "sortIndex": 3
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Projects"
-    },
-    {
-      "name": "project_transfer",
-      "friendlyName": "Transfer Ownership",
-      "description": "Owner-only transfer of project ownership to another member.",
-      "parse": "csv",
-      "delimiter": "|",
-      "excludeKeys": true,
-      "parameters": [
-        {
-          "name": "Project Id",
-          "payloadName": "projectId",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the project you want to transfer ownership of.",
-          "sortIndex": 1
-        },
-        {
-          "name": "New Owner Address",
-          "payloadName": "newOwner",
-          "type": "address",
-          "mandatory": true,
-          "hintText": "This is the address of the new owner.",
-          "sortIndex": 2
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Projects"
-    },
-    {
-      "name": "project_pause",
-      "friendlyName": "Pause / Unpause",
-      "description": "Owner toggles pause state immediately; paused projects only accept unpause proposals.",
-      "parse": "csv",
-      "delimiter": "|",
-      "excludeKeys": true,
-      "parameters": [
-        {
-          "name": "Project Id",
-          "payloadName": "projectId",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the project you want to pause or unpause.",
-          "sortIndex": 1
-        },
-        {
-          "name": "Pause Flag (true/false, default true)",
-          "payloadName": "pause",
-          "type": "bool",
-          "boolTrue": "true",
-          "boolFalse": "false",
-          "asString": true,
-          "mandatory": false,
-          "hintText": "Indicates whether the project should be paused or unpaused.",
-          "sortIndex": 2
         }
       ],
       "hintText": "",
@@ -415,7 +282,7 @@
       ],
       "parameters": [
         {
-          "name": "Project Id",
+          "name": "DAO",
           "payloadName": "projectId",
           "type": "number",
           "asString": false,
@@ -445,11 +312,12 @@
         {
           "name": "Custom Duration (hours)",
           "payloadName": "duration",
-          "type": "number",
+          "type": "int",
           "mandatory": false,
           "hintText": "This is the custom duration for the proposal in hours. If not set, the project's default duration will be used.",
           "sortIndex": 6,
-          "wizardStep": "voting"
+          "wizardStep": "voting",
+          "max": 2160
         },
         {
           "name": "Options (semicolon separated)",
@@ -491,82 +359,97 @@
           "hintText": "These are the meta actions for the proposal, specified as key-value pairs. Separate multiple actions with semicolons.",
           "metaOptions": [
             {
-              "key": "pause",
-              "type": "none",
-              "hint": "Toggle project pause state (true pauses, false unpauses)",
-              "staticValue": "1"
-            },
-            {
-              "key": "owner",
-              "type": "account",
-              "hint": "Address of the project owner"
-            },
-            {
-              "key": "threshold",
+              "key": "update_threshold",
+              "label": "Agreement needed in %",
               "type": "float",
-              "hint": "Required approval threshold percentage"
+              "hint": "How much of all members or stake has to agree"
             },
             {
-              "key": "quorum",
+              "key": "update_quorum",
+              "label": "Participation needed in %",
               "type": "float",
-              "hint": "Minimum quorum percentage"
+              "hint": "How many of the members have to vote"
             },
             {
-              "key": "proposalDuration",
+              "key": "update_proposalDuration",
+              "label": "Voting time in hours",
               "type": "int",
-              "hint": "Duration for proposals in hours"
+              "hint": "The shortest time a proposal can be voted on"
             },
             {
-              "key": "executionDelay",
+              "key": "update_executionDelay",
+              "label": "Wait before running in hours",
               "type": "int",
-              "hint": "Delay before execution in hours"
+              "hint": "Between the end of a vote and running the proposal"
             },
             {
-              "key": "leaveCooldown",
+              "key": "update_leaveCooldown",
+              "label": "Wait before leaving in hours",
               "type": "int",
-              "hint": "Cooldown before members can leave, in hours"
+              "hint": "Between asking to leave and getting the stake back"
             },
             {
-              "key": "proposalCost",
+              "key": "update_proposalCost",
+              "label": "Cost of a proposal",
               "type": "float",
-              "hint": "Cost for new proposals"
+              "hint": "Goes to the treasury"
             },
             {
-              "key": "proposalCreatorRestriction",
+              "key": "update_proposalCreatorRestriction",
+              "label": "Only members can propose",
               "type": "bool",
-              "hint": "Restrict proposal creation to only members"
+              "hint": "Off lets everyone create proposals"
             },
             {
-              "key": "membershipNFT",
-              "type": "int",
-              "hint": "membership NFTs"
-            },
-            {
-              "key": "membershipNFTContract",
+              "key": "update_url",
+              "label": "Website",
               "type": "string",
-              "hint": "contract we should lookup for the membershi NFTs"
+              "hint": "The link of the DAO"
             },
             {
-              "key": "membershipNFTContractFunction",
-              "type": "string",
-              "hint": "function we should call on the membership NFT contract"
+              "key": "update_owner",
+              "label": "New owner",
+              "type": "account",
+              "hint": "Hands the DAO to another account"
             },
             {
-              "key": "membershipNFTPayload",
-              "type": "string",
-              "hint": "payload we should send to the membership NFT contract (must contain `{nft}` and `{caller}`) "
+              "key": "remove_owner",
+              "label": "Remove the owner",
+              "type": "none",
+              "hint": "The DAO then only answers to its votes"
+            },
+            {
+              "key": "toggle_pause",
+              "label": "Pause or continue",
+              "type": "none",
+              "hint": "Pauses the DAO, or ends the pause"
+            },
+            {
+              "key": "kick_member",
+              "label": "Remove a member",
+              "type": "account",
+              "hint": "The stake is paid back"
+            },
+            {
+              "key": "update_whitelistOnly",
+              "label": "Members need approval",
+              "type": "bool",
+              "hint": "Only approved accounts can join"
+            },
+            {
+              "key": "whitelist_add",
+              "label": "Approve an account",
+              "type": "account",
+              "hint": "It can join while members need approval"
+            },
+            {
+              "key": "whitelist_remove",
+              "label": "Withdraw an approval",
+              "type": "account",
+              "hint": "The account cannot join any more"
             }
           ],
           "sortIndex": 8,
-          "wizardStep": "actions"
-        },
-        {
-          "name": "Inter-Contract Call (ICC)",
-          "payloadName": "icc",
-          "type": "icc",
-          "mandatory": false,
-          "hintText": "Call another contract when the proposal passes. Specify the contract, action, and parameters.",
-          "sortIndex": 8.5,
           "wizardStep": "actions"
         },
         {
@@ -588,6 +471,15 @@
           "wizardStep": "basic"
         },
         {
+          "name": "Inter-Contract Call (ICC)",
+          "payloadName": "icc",
+          "type": "icc",
+          "mandatory": false,
+          "hintText": "Call another contract when the proposal passes. Specify the contract, action, and parameters.",
+          "sortIndex": 8.5,
+          "wizardStep": "actions"
+        },
+        {
           "name": "Proposal cost",
           "payloadName": "vscIntent",
           "type": "vscIntent",
@@ -596,92 +488,6 @@
           "hintText": "This cost is defined by the DAO settings and will be charged when creating the proposal.",
           "sortIndex": 11,
           "wizardStep": "basic"
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Proposals"
-    },
-    {
-      "name": "proposals_vote",
-      "friendlyName": "Vote on Proposal",
-      "description": "Members cast or update votes by passing option indexes (comma/semicolon separated). Weight equals current stake.",
-      "parse": "csv",
-      "delimiter": "|",
-      "excludeKeys": true,
-      "parameters": [
-        {
-          "name": "Proposal Id",
-          "payloadName": "proposalId",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the proposal you want to vote on.",
-          "sortIndex": 1
-        },
-        {
-          "name": "Choices (comma/semicolon indexes)",
-          "payloadName": "choices",
-          "type": "string",
-          "mandatory": true,
-          "hintText": "These are the choices you want to vote for, specified as comma or semicolon separated indexes.",
-          "sortIndex": 2
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Proposals"
-    },
-    {
-      "name": "proposal_tally",
-      "friendlyName": "Tally Proposal",
-      "description": "Tallies votes after the deadline, sets proposal state, and schedules execution if passed.",
-      "parse": "raw",
-      "parameters": [
-        {
-          "name": "Proposal Id",
-          "payloadName": "proposalId",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the proposal you want to tally.",
-          "sortIndex": 1
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Proposals"
-    },
-    {
-      "name": "proposal_execute",
-      "friendlyName": "Execute Proposal",
-      "description": "Executes passed proposals after execution delay, moving funds and applying meta updates.",
-      "parse": "raw",
-      "parameters": [
-        {
-          "name": "Proposal Id",
-          "payloadName": "proposalId",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the proposal you want to execute.",
-          "sortIndex": 1
-        }
-      ],
-      "hintText": "",
-      "groupHeader": "Proposals"
-    },
-    {
-      "name": "proposal_cancel",
-      "friendlyName": "Cancel Proposal",
-      "description": "Creator or owner cancels an active proposal; owner-triggered cancels refund the proposal cost when funds exist.",
-      "parse": "raw",
-      "parameters": [
-        {
-          "name": "Proposal Id",
-          "payloadName": "proposalId",
-          "type": "number",
-          "asString": false,
-          "mandatory": true,
-          "hintText": "This is the ID of the proposal you want to cancel.",
-          "sortIndex": 1
         }
       ],
       "hintText": "",

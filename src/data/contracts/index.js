@@ -3,7 +3,6 @@ import gamesInaro from './games-inaro.json'
 import dao from './dao.json'
 import sdkTests from './sdk-tests.json'
 import lottery from './lottery.json'
-import gamesGoraku from './games-goraku.json'
 import prizes from './prizes.json'
 import tokens from './tokens.json'
 import nfts from './nfts.json'
@@ -18,9 +17,8 @@ const rawContracts = [
   tokens,
   escrow,
   subs,
-  // dev only
   dao,
-  gamesGoraku,
+  // dev only
   prizes,
   sdkTests,
 ]
@@ -37,5 +35,8 @@ export const contracts = rawContracts
     }
     return contract
   })
+
+/** Null on networks without a DAO contract that the indexer follows. */
+export const DAO_CONTRACT = contracts.find(({ key }) => key === 'dao') ?? null
 
 export default { contracts }

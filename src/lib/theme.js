@@ -2,6 +2,14 @@
 
 export const DEFAULT_ACCENT = '#ffb000'
 
+export const ACCENTS = [
+  { label: 'Amber', value: DEFAULT_ACCENT },
+  { label: 'Green', value: '#33ff66' },
+  { label: 'Ice', value: '#9fd4ff' },
+  { label: 'Coral', value: '#ff8a5c' },
+  { label: 'White', value: '#e8e4da' },
+]
+
 const STORAGE_KEY = 'okinoko_accent'
 const MIN_CONTRAST = 6
 

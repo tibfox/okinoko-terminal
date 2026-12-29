@@ -8,22 +8,19 @@ import GameSelect from './GameSelect.jsx'
 import GameField from './GameField.jsx'
 import GameJoin from './GameJoin.jsx'
 import useExecuteHandler from '../../lib/useExecuteHandler.js'
-import ResumedTransactionBanner from '../common/ResumedTransactionBanner.jsx'
 import GameDetails from './components/GameDetails.jsx'
 import ActionFooter from './components/ActionFooter.jsx'
 import { useLogin } from '../common/LoginProvider.jsx'
 import { useDeviceBreakpoint } from '../../hooks/useDeviceBreakpoint.js'
-import { usePendingTransaction } from './hooks/usePendingTransaction.js'
 import { useGameSelection } from './hooks/useGameSelection.js'
 import { deriveGameTypeId, typeNameFromId } from './gameTypes.js'
+import Notice from '../ui/Notice.jsx'
 import SplitView from '../ui/SplitView.jsx'
 import { GameSubscriptionProvider } from './providers/GameSubscriptionProvider.jsx'
 import { LobbySubscriptionProvider } from './providers/LobbySubscriptionProvider.jsx'
 import { useGamePendingTransaction } from './hooks/useGamePendingTransaction.js'
 import { GAME_BY_ID_QUERY } from '../../data/inarow_gql.js'
 import { DEEP_LINK_TYPES } from '../../hooks/useDeepLink.js'
-
-const GAMES2_CONTRACT_ID = 'vsc1PLACEHOLDER_GAMES2' // Yugi: single-player games
 
 const resolveBrowseLabel = (activeGame, mode) => {
   if (!activeGame) return 'BROWSE'
@@ -48,12 +45,11 @@ export default function StepGame({
 }) {
   const { user } = useAioha()
   const isMobile = useDeviceBreakpoint()
-  const resumedTx = usePendingTransaction()
   const [activePage, setActivePage] = useState('form')
   const [selectedCells, setSelectedCells] = useState([])
+  const [sendError, setSendError] = useState(null)
   const [swapInfo, setSwapInfo] = useState(null)
   const [hasInsufficientBalance, setHasInsufficientBalance] = useState(false)
-  const [yugiView, setYugiView] = useState('lobby') // 'lobby' or 'game' for Yugi single-player games
   const { openLogin } = useLogin()
 
   // Playing needs a wallet; closing the dialog still allows looking around.
@@ -209,6 +205,8 @@ export default function StepGame({
   // Check if current game has pending transaction
   const { hasPendingTx } = useGamePendingTransaction(activeGame?.id)
 
+  useEffect(() => setSendError(null), [activeGame?.id, displayMode])
+
   const contract = useMemo(
     () => contractsCfg.contracts.find((c) => c.vscId === contractId),
     [contractId]
@@ -235,17 +233,17 @@ export default function StepGame({
   const {
     pending,
     handleSend,
-    allMandatoryFilled,
-  } = useExecuteHandler({ contract, fn, params, setParams, resumedTx, onTransactionSigned: handleTransactionSigned })
+    isReady,
+  } = useExecuteHandler({ contract, fn, params, onTransactionSigned: handleTransactionSigned, onError: setSendError })
 
 
   const isSendEnabled = displayMode === 'g_join'
-    ? allMandatoryFilled && !pending && !hasInsufficientBalance && !hasPendingTx
+    ? isReady && !pending && !hasInsufficientBalance && !hasPendingTx
     : displayMode === 'g_create'
       ? !pending && !hasPendingTx  // For create mode, button is always enabled (name and bet are optional)
       : activeGame
         ? selectedCells.length > 0 && !pending && !hasPendingTx  // During active game, only need selected cells
-        : allMandatoryFilled && !pending && !hasPendingTx
+        : isReady && !pending && !hasPendingTx
 
   const derivedGameTypeId = useMemo(() => deriveGameTypeId(fn?.name), [fn])
   const showingGameDetails = Boolean(
@@ -292,8 +290,6 @@ export default function StepGame({
     if (isMissingGame) setStep?.(0)
   }, [isMissingGame, setStep])
 
-  const isSinglePlayerContract = contractId === GAMES2_CONTRACT_ID
-
   const browser = showingGameDetails ? (
     <GameDetails
       game={activeGame}
@@ -334,31 +330,24 @@ export default function StepGame({
         onExecuteAction={handleSend}
         pendingAction={pending}
         onSwapInfoChange={setSwapInfo}
-        contractId={contractId}
-        yugiView={yugiView}
-        setYugiView={setYugiView}
       />
     )
 
   return (
     <TerminalWindow title={fn?.friendlyName || fn?.name || 'Function'}>
       <LobbySubscriptionProvider gameTypeId={derivedGameTypeId}>
-        <ResumedTransactionBanner tx={resumedTx} />
         <GameSubscriptionProvider gameId={activeGame?.id}>
-          {isSinglePlayerContract ? (
-            <div className="fill">{board}</div>
-          ) : (
-            <SplitView
-              cookie="stepGameDivider"
-              defaultPosition={0.36}
-              tabs={mobileTabs}
-              activeTab={activePage}
-              onTabChange={setActivePage}
-              left={browser}
-              right={board}
-            />
-          )}
+          <SplitView
+            cookie="stepGameDivider"
+            defaultPosition={0.36}
+            tabs={mobileTabs}
+            activeTab={activePage}
+            onTabChange={setActivePage}
+            left={browser}
+            right={board}
+          />
         </GameSubscriptionProvider>
+        {sendError && <Notice>{sendError}</Notice>}
         <ActionFooter
           displayMode={displayMode}
           pending={pending}
@@ -369,9 +358,6 @@ export default function StepGame({
           onBackToMode={() => setStep(1)}
           onBackToGameList={unselectGame}
           showGameListButton={showingGameDetails}
-          isSinglePlayerContract={isSinglePlayerContract}
-          yugiView={yugiView}
-          onBackToLeaderboard={() => setYugiView('lobby')}
         />
       </LobbySubscriptionProvider>
     </TerminalWindow>

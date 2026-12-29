@@ -4,7 +4,7 @@ import { getNetworkConfigFromCookie } from '../components/terminal/providers/Net
 const getHiveNodes = () => {
   const networkConfig = getNetworkConfigFromCookie()
   // Use the network-specific Hive API as the primary node
-  return [networkConfig.hiveApi]
+  return networkConfig.hiveNodes
 }
 
 let dhiveModule = null

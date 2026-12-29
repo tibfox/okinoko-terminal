@@ -43,3 +43,18 @@ export function playBeep(freq = 440, dur = 80, type = 'sine') {
     osc.stop(ctx.currentTime + dur / 1000)
   } catch {}
 }
+
+const CHIMES = {
+  sent: [[800, 100]],
+  success: [[800, 100], [880, 200]],
+  failure: [[270, 400], [190, 800]],
+}
+
+/** Short melodies for the outcome of a transaction. */
+export function playChime(name) {
+  let delay = 0
+  for (const [frequency, duration] of CHIMES[name]) {
+    setTimeout(() => playBeep(frequency, duration, 'sawtooth'), delay)
+    delay += duration + 300
+  }
+}

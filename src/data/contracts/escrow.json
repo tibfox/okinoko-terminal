@@ -34,7 +34,7 @@
           "sortIndex": 2
         },
         {
-          "name": "amount / asset",
+          "name": "Amount",
           "payloadName": "vscIntent",
           "type": "vscIntent",
           "mandatory": true,

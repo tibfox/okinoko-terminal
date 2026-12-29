@@ -21,7 +21,7 @@ const Tile = ({ glyph, name, note, selected, onClick }) => (
   </button>
 )
 
-/** "ŌKINOKO GORAKU (Games)" -> name and note on their own lines. */
+/** "ŌKINOKO INĀRO (Games)" -> name and note on their own lines. */
 const splitName = (name) => {
   const [, title, note] = name.match(/^(.*?)\s*[([](.+)[)\]]\s*$/) ?? [null, name, null]
   return { title, note }

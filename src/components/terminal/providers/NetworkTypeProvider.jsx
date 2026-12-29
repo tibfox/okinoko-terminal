@@ -39,7 +39,13 @@ export const ASSET_SYMBOLS = {
 // Network configurations
 export const NETWORK_CONFIGS = {
   [NETWORK_TYPES.MAIN_NET]: {
-    hiveApi: 'https://api.hive.blog',
+    // Asked in this order.
+    hiveNodes: [
+      'https://api.hive.blog',
+      'https://api.openhive.network',
+      'https://techcoderx.com',
+      'https://api.deathwing.me',
+    ],
     chainId: 'beeab0de00000000000000000000000000000000000000000000000000000000',
     vscNetworkId: 'vsc-mainnet',
     graphqlEndpoint: import.meta.env.VITE_GRAPHQL_ENDPOINT || 'https://api.okinoko.io/api/v1/graphql',
@@ -49,9 +55,11 @@ export const NETWORK_CONFIGS = {
     explorerUrl: 'https://vsc.techcoderx.com',
     contractDeployUrl: import.meta.env.VITE_CONTRACT_DEPLOY_URL || 'https://deploy.okinoko.io',
     assetSymbols: ASSET_SYMBOLS[NETWORK_TYPES.MAIN_NET],
+    // Symbols a Hive transfer has to use.
+    hiveSymbols: { HIVE: 'HIVE', HBD: 'HBD' },
   },
   [NETWORK_TYPES.TEST_NET]: {
-    hiveApi: 'https://testnet.techcoderx.com',
+    hiveNodes: ['https://testnet.techcoderx.com'],
     chainId: '18dcf0a285365fc58b71f18b3d3fec954aa0c141c44e4e5cb4cf777b9eab274e',
     vscNetworkId: 'vsc-testnet',
     graphqlEndpoint: import.meta.env.VITE_TESTNET_GRAPHQL_ENDPOINT || 'https://api-testnet.okinoko.io/api/v1/graphql',
@@ -61,6 +69,7 @@ export const NETWORK_CONFIGS = {
     explorerUrl: 'https://magi-test.techcoderx.com',
     contractDeployUrl: import.meta.env.VITE_TESTNET_CONTRACT_DEPLOY_URL || 'https://deploy-testnet.okinoko.io',
     assetSymbols: ASSET_SYMBOLS[NETWORK_TYPES.TEST_NET],
+    hiveSymbols: { HIVE: 'TESTS', HBD: 'TBD' },
   },
 }
 
