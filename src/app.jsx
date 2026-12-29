@@ -58,7 +58,8 @@ const getInitialNetworkConfig = () => {
 const initialNetworkConfig = getInitialNetworkConfig()
 
 // Create Aioha with the correct API endpoint for the network
-const aioha = new Aioha(initialNetworkConfig.hiveApi)
+const [hiveNode, ...backupNodes] = initialNetworkConfig.hiveNodes
+const aioha = new Aioha(hiveNode, backupNodes)
 aioha.setup({
   hiveauth: {
     name: 'Okinoko Terminal',

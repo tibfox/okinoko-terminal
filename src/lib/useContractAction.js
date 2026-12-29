@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
+import { explainError } from './call/errors.js'
 import useTrackedContract from './useTrackedContract.js'
 
 const DEFAULT_RC_LIMIT = 10000
@@ -28,9 +29,9 @@ export default function useContractAction(aioha) {
           await onSuccess?.(res)
           return true
         }
-        setError(res?.error || 'Transaction failed')
+        setError(explainError(res?.error))
       } catch (err) {
-        setError(err.message || 'Unknown error')
+        setError(explainError(err))
       } finally {
         setBusy(false)
       }

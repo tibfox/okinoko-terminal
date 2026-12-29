@@ -43,12 +43,13 @@
           "asString": false,
           "mandatory": true,
           "hintText": "Percentage of the pool to burn (5-75%)",
+          "default": "5",
           "min": 5,
           "max": 75,
           "sortIndex": 3
         },
         {
-          "name": "Winner Shares (comma-separated)",
+          "name": "Winner Shares",
           "payloadName": "winnerShares",
           "type": "string",
           "mandatory": true,

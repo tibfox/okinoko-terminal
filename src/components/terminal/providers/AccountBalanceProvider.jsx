@@ -57,7 +57,7 @@ const toFunds = ({ balances, rc, l1 }) =>
 export function AccountBalanceProvider({ children, pollInterval = 60_000 }) {
   const { user } = useAioha()
   const { networkConfig } = useNetworkType()
-  const { hiveApi } = networkConfig
+  const { hiveNodes } = networkConfig
   const account = user ? user.replace(/^hive:/, '') : null
 
   const { runQuery } = useVscQuery()
@@ -82,7 +82,7 @@ export function AccountBalanceProvider({ children, pollInterval = 60_000 }) {
       const [{ data, error }, l1] = await Promise.all([
         runQueryRef.current(QUERY_ACC_BAL, { acc: `hive:${account}` }),
         // Without Hive the terminal still works with what is on Magi.
-        fetchHiveBalances(hiveApi, account).catch(() => null),
+        fetchHiveBalances(hiveNodes, account).catch(() => null),
       ])
       if (accountRef.current !== account) return null
 
@@ -96,7 +96,7 @@ export function AccountBalanceProvider({ children, pollInterval = 60_000 }) {
       setState(latestRef.current)
       return toFunds(latestRef.current)
     },
-    [account, hiveApi, pollInterval],
+    [account, hiveNodes, pollInterval],
   )
 
   useEffect(() => {

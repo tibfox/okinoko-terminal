@@ -14,7 +14,6 @@ import WizardStep from './WizardStep.jsx'
  * @param {Array} props.parameters - Array of parameter definitions from contracts.json
  * @param {Function} props.renderField - Function to render a parameter field (from ExecuteForm)
  * @param {Function} props.onComplete - Callback when wizard is finished (last step submitted)
- * @param {Function} props.validateField - Optional custom validation function
  * @param {Function} props.validateStep - Optional step-level validation function (stepId) => { valid: boolean, issues?: string[] }
  * @param {Function} props.renderStepHeader - Optional function to render header content for a step
  * @param {boolean} props.isSubmitting - Whether form is being submitted
@@ -27,7 +26,6 @@ export default function WizardContainer({
   parameters = [],
   renderField,
   onComplete,
-  validateField,
   validateStep,
   renderStepHeader,
   isSubmitting = false,
@@ -37,7 +35,6 @@ export default function WizardContainer({
     steps,
     params,
     parameters,
-    validateField,
     validateStep,
   })
 

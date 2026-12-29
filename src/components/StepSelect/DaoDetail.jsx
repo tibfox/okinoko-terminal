@@ -13,6 +13,7 @@ import CopyUrlButton from '../common/CopyUrlButton.jsx'
 import { isClosedProposal } from './daoHelpers.js'
 import { PopupContext } from '../../popup/context.js'
 import contractsCfg from '../../data/contracts'
+import { notify } from '../../lib/dialog.js'
 import useExecuteHandler from '../../lib/useExecuteHandler.js'
 import { DAO_VSC_ID } from './daoQueries.js'
 import { DEEP_LINK_TYPES } from '../../hooks/useDeepLink.js'
@@ -171,7 +172,7 @@ export default function DaoDetail({
     contract: daoContract,
     fn: projectFundsFn,
     params: {},
-    disablePreview: true,
+    onError: (reason) => reason && notify(reason, { title: 'Not sent' }),
   })
 
   // Function to open add funds popup

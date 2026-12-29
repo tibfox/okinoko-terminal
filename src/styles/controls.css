@@ -152,6 +152,15 @@
   color: var(--err);
 }
 
+.field--switch {
+  padding: 12px 14px 8px;
+}
+
+.issues {
+  margin: 4px 0 0;
+  padding-left: 20px;
+}
+
 .field__prefix {
   padding-left: 14px;
   color: var(--dim);

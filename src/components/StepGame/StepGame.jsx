@@ -8,14 +8,13 @@ import GameSelect from './GameSelect.jsx'
 import GameField from './GameField.jsx'
 import GameJoin from './GameJoin.jsx'
 import useExecuteHandler from '../../lib/useExecuteHandler.js'
-import ResumedTransactionBanner from '../common/ResumedTransactionBanner.jsx'
 import GameDetails from './components/GameDetails.jsx'
 import ActionFooter from './components/ActionFooter.jsx'
 import { useLogin } from '../common/LoginProvider.jsx'
 import { useDeviceBreakpoint } from '../../hooks/useDeviceBreakpoint.js'
-import { usePendingTransaction } from './hooks/usePendingTransaction.js'
 import { useGameSelection } from './hooks/useGameSelection.js'
 import { deriveGameTypeId, typeNameFromId } from './gameTypes.js'
+import Notice from '../ui/Notice.jsx'
 import SplitView from '../ui/SplitView.jsx'
 import { GameSubscriptionProvider } from './providers/GameSubscriptionProvider.jsx'
 import { LobbySubscriptionProvider } from './providers/LobbySubscriptionProvider.jsx'
@@ -46,9 +45,9 @@ export default function StepGame({
 }) {
   const { user } = useAioha()
   const isMobile = useDeviceBreakpoint()
-  const resumedTx = usePendingTransaction()
   const [activePage, setActivePage] = useState('form')
   const [selectedCells, setSelectedCells] = useState([])
+  const [sendError, setSendError] = useState(null)
   const [swapInfo, setSwapInfo] = useState(null)
   const [hasInsufficientBalance, setHasInsufficientBalance] = useState(false)
   const { openLogin } = useLogin()
@@ -206,6 +205,8 @@ export default function StepGame({
   // Check if current game has pending transaction
   const { hasPendingTx } = useGamePendingTransaction(activeGame?.id)
 
+  useEffect(() => setSendError(null), [activeGame?.id, displayMode])
+
   const contract = useMemo(
     () => contractsCfg.contracts.find((c) => c.vscId === contractId),
     [contractId]
@@ -232,17 +233,17 @@ export default function StepGame({
   const {
     pending,
     handleSend,
-    allMandatoryFilled,
-  } = useExecuteHandler({ contract, fn, params, setParams, resumedTx, onTransactionSigned: handleTransactionSigned })
+    isReady,
+  } = useExecuteHandler({ contract, fn, params, onTransactionSigned: handleTransactionSigned, onError: setSendError })
 
 
   const isSendEnabled = displayMode === 'g_join'
-    ? allMandatoryFilled && !pending && !hasInsufficientBalance && !hasPendingTx
+    ? isReady && !pending && !hasInsufficientBalance && !hasPendingTx
     : displayMode === 'g_create'
       ? !pending && !hasPendingTx  // For create mode, button is always enabled (name and bet are optional)
       : activeGame
         ? selectedCells.length > 0 && !pending && !hasPendingTx  // During active game, only need selected cells
-        : allMandatoryFilled && !pending && !hasPendingTx
+        : isReady && !pending && !hasPendingTx
 
   const derivedGameTypeId = useMemo(() => deriveGameTypeId(fn?.name), [fn])
   const showingGameDetails = Boolean(
@@ -335,7 +336,6 @@ export default function StepGame({
   return (
     <TerminalWindow title={fn?.friendlyName || fn?.name || 'Function'}>
       <LobbySubscriptionProvider gameTypeId={derivedGameTypeId}>
-        <ResumedTransactionBanner tx={resumedTx} />
         <GameSubscriptionProvider gameId={activeGame?.id}>
           <SplitView
             cookie="stepGameDivider"
@@ -347,6 +347,7 @@ export default function StepGame({
             right={board}
           />
         </GameSubscriptionProvider>
+        {sendError && <Notice>{sendError}</Notice>}
         <ActionFooter
           displayMode={displayMode}
           pending={pending}

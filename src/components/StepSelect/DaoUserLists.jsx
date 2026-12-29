@@ -7,6 +7,7 @@ import Button from '../ui/Button.jsx'
 import { useLogin } from '../common/LoginProvider.jsx'
 import Avatar from '../ui/Avatar.jsx'
 import contractsCfg from '../../data/contracts'
+import { notify } from '../../lib/dialog.js'
 import useExecuteHandler from '../../lib/useExecuteHandler.js'
 import { PopupContext } from '../../popup/context.js'
 import ContractDeployPopup from '../terminal/SubTerminals/ContractDeployPopup.jsx'
@@ -159,7 +160,7 @@ export default function DaoUserLists({
     contract: daoContract,
     fn: joinFn,
     params: {},
-    disablePreview: true,
+    onError: (reason) => reason && notify(reason, { title: 'Not sent' }),
   })
 
   const { openLogin } = useLogin()
