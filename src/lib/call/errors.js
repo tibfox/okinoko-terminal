@@ -34,6 +34,8 @@ const EXPLANATIONS = [
   [/escrow (\d+) not found/i, ([, id]) => `Escrow #${id} does not exist.`],
   [/invalid payout amount/i, 'One of the payouts has an invalid amount.'],
   [/execution delay until (\S+)/i, ([, date]) => `This proposal can only be executed after ${new Date(date).toLocaleString()}.`],
+  [/still running until (\S+)/i, ([, date]) => `Voting is still running until ${new Date(date).toLocaleString()}.`],
+  [/owner must transfer ownership/i, 'You own this DAO. Hand it to someone else with a proposal before you leave.'],
   [/insufficient funds/i, 'There is not enough money in the treasury.'],
   [/proposal is failed/i, 'This proposal did not pass, so it cannot be executed.'],
   [/duration must be higher/i, 'The proposal must run at least as long as the DAO requires.'],

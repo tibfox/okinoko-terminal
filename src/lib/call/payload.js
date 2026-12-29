@@ -2,6 +2,7 @@
 import { findParam, isBlank, isTrue, mandatoryDefault, readParam, toNumber } from './fields.js'
 import { formatWinners } from './formats.js'
 
+/** The node counts digits instead of reading the number: "0.9" would be 0.009. So there are always three decimals. */
 const allow = (token, amount) => ({ type: 'transfer.allow', args: { limit: amount, token: token.toLowerCase() } })
 
 /** { hive: '1.000', hbd: '2.000' }: one payment in several assets. */
@@ -17,7 +18,7 @@ function intentsOf(fn, params) {
         ? Object.entries(value).filter(([asset]) => asset === 'hive' || asset === 'hbd')
         : [[value.asset ?? '', value.amount]]
       return amounts.filter(([asset, amount]) => asset && toNumber(amount) > 0)
-        .map(([asset, amount]) => allow(asset, String(amount).trim()))
+        .map(([asset, amount]) => allow(asset, toNumber(amount).toFixed(3)))
     })
 }
 

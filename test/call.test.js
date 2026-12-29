@@ -47,6 +47,13 @@ test('accounts are understood however they are typed', () => {
   for (const typed of ['', '@', 'hive:', undefined]) assert.equal(toAddress(typed), '')
 })
 
+test('payments are signed with three decimals', () => {
+  const pay = (value) => buildCall(fnOf('lottery', 'join_lottery'), { lotteryId: 3, Payment: value }).intents.map(({ args }) => args)
+  assert.deepEqual(pay({ amount: '0.9', asset: 'HIVE' }), [{ limit: '0.900', token: 'hive' }])
+  assert.deepEqual(pay({ hive: '1', hbd: '' }), [{ limit: '1.000', token: 'hive' }])
+  assert.deepEqual(pay({ amount: '0', asset: 'HIVE' }), [])
+})
+
 test('game calls', () => {
   const call = (params) => buildCall(game, params)
   assert.deepEqual(
