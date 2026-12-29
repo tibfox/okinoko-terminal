@@ -1,31 +1,13 @@
-import { useRef, useEffect, useState, useCallback, useMemo } from 'preact/hooks'
+import { useRef, useEffect, useState, useCallback } from 'preact/hooks'
 
-/**
- * Resolve a CSS color value, including CSS custom properties (variables)
- * @param {string} color - Color string, can be hex, rgb, or var(--name, fallback)
- * @returns {string} - Resolved color value
- */
-const resolveColor = (color) => {
-  if (!color || typeof color !== 'string') return color
+const MIN_WIDTH = 160
+const BORDER = 2
 
-  // Check if it's a CSS variable
-  if (color.startsWith('var(')) {
-    // Extract variable name and fallback
-    const match = color.match(/var\(\s*(--[^,)]+)\s*(?:,\s*([^)]+))?\s*\)/)
-    if (match) {
-      const varName = match[1]
-      const fallback = match[2]?.trim() || '#00ff00'
-
-      // Try to get computed value from document
-      if (typeof document !== 'undefined') {
-        const computed = getComputedStyle(document.documentElement).getPropertyValue(varName).trim()
-        return computed || fallback
-      }
-      return fallback
-    }
-  }
-
-  return color
+/** Canvas can't take `var(--x)`: let the canvas element compute the colour for us. */
+const resolveColor = (canvas, color) => {
+  if (!color.startsWith('var(')) return color
+  canvas.style.color = color
+  return getComputedStyle(canvas).color
 }
 
 /**
@@ -38,90 +20,49 @@ const resolveColor = (color) => {
  * @param {function} onRender - Callback function that receives (ctx, drawHelpers) to render the game
  * @param {function} onClick - Click handler for the canvas
  * @param {any} renderDeps - Dependencies that trigger re-render (pass state values that affect rendering)
- * @param {number} maxSize - Maximum display size in pixels (default: 600)
- * @param {number} minSize - Minimum display size in pixels (default: 200)
- * @param {React.ReactNode} overlay - Optional overlay content to display on top of the canvas
+ * @param {any} overlay - Optional overlay content to display on top of the canvas
  */
 export default function PixelCanvas({
   gridWidth,
   gridHeight,
   cellSize = 8,
-  backgroundColor = '#000000',
+  backgroundColor = 'var(--well)',
   onRender,
   onClick,
   renderDeps,
-  maxSize = 900,
-  minSize = 200,
   overlay = null,
 }) {
   const canvasRef = useRef(null)
-  const containerRef = useRef(null)
-  const [canvasSize, setCanvasSize] = useState(null)
+  const stageRef = useRef(null)
+  const [scale, setScale] = useState(1)
 
   // Native canvas dimensions
   const nativeWidth = gridWidth * cellSize
   const nativeHeight = gridHeight * cellSize
 
-  // Responsive sizing
+  // Fill the stage, keeping the proportions
   useEffect(() => {
-    const updateSize = () => {
-      if (!containerRef.current) return
-
-      const container = containerRef.current
-      const parentWidth = container.parentElement?.clientWidth || window.innerWidth
-      const parentHeight = container.parentElement?.clientHeight || window.innerHeight
-
-      // Calculate available space (minimal padding for UI elements)
-      const availableWidth = Math.min(parentWidth - 16, window.innerWidth - 32)
-      const availableHeight = Math.min(parentHeight - 80, window.innerHeight - 100)
-
-      // Calculate aspect ratio
-      const aspectRatio = nativeWidth / nativeHeight
-
-      // Calculate size maintaining aspect ratio - fill available space
-      let displayWidth, displayHeight
-
-      // Try to maximize the size while maintaining aspect ratio
-      const widthIfHeightConstrained = availableHeight * aspectRatio
-      const heightIfWidthConstrained = availableWidth / aspectRatio
-
-      if (widthIfHeightConstrained <= availableWidth) {
-        // Height is the constraint
-        displayHeight = Math.min(availableHeight, maxSize)
-        displayWidth = displayHeight * aspectRatio
-      } else {
-        // Width is the constraint
-        displayWidth = Math.min(availableWidth, maxSize)
-        displayHeight = displayWidth / aspectRatio
-      }
-
-      // Apply minimum size
-      displayWidth = Math.max(displayWidth, minSize)
-      displayHeight = Math.max(displayHeight, minSize / aspectRatio)
-
-      setCanvasSize({ width: displayWidth, height: displayHeight })
-    }
-
-    updateSize()
-    window.addEventListener('resize', updateSize)
-
-    const resizeObserver = new ResizeObserver(updateSize)
-    if (containerRef.current?.parentElement) {
-      resizeObserver.observe(containerRef.current.parentElement)
-    }
-
-    return () => {
-      window.removeEventListener('resize', updateSize)
-      resizeObserver.disconnect()
-    }
-  }, [nativeWidth, nativeHeight, maxSize, minSize])
+    const stage = stageRef.current
+    const observer = new ResizeObserver(() => {
+      const fitting = Math.min((stage.clientWidth - BORDER) / nativeWidth, (stage.clientHeight - BORDER) / nativeHeight)
+      setScale(Math.max(fitting, MIN_WIDTH / nativeWidth))
+    })
+    observer.observe(stage)
+    return () => observer.disconnect()
+  }, [nativeWidth, nativeHeight])
 
   // Draw helpers passed to onRender callback
   const createDrawHelpers = useCallback((ctx) => {
+    const colors = new Map()
+    const colorOf = (color) => {
+      if (!colors.has(color)) colors.set(color, resolveColor(ctx.canvas, color))
+      return colors.get(color)
+    }
+
     return {
       // Draw a single cell with solid color
       drawCell: (gridX, gridY, color) => {
-        ctx.fillStyle = resolveColor(color)
+        ctx.fillStyle = colorOf(color)
         ctx.fillRect(gridX * cellSize, gridY * cellSize, cellSize, cellSize)
       },
 
@@ -133,7 +74,7 @@ export default function PixelCanvas({
         const patternHeight = pattern.length
         const patternWidth = pattern[0]?.length || 0
 
-        ctx.fillStyle = resolveColor(color)
+        ctx.fillStyle = colorOf(color)
         for (let py = 0; py < patternHeight; py++) {
           for (let px = 0; px < patternWidth; px++) {
             if (pattern[py][px]) {
@@ -145,7 +86,7 @@ export default function PixelCanvas({
 
       // Draw a rectangle (multiple cells)
       drawRect: (gridX, gridY, width, height, color) => {
-        ctx.fillStyle = resolveColor(color)
+        ctx.fillStyle = colorOf(color)
         ctx.fillRect(gridX * cellSize, gridY * cellSize, width * cellSize, height * cellSize)
       },
 
@@ -154,7 +95,7 @@ export default function PixelCanvas({
       // length: number of cells the border spans
       // offset: starting cell position
       drawThinBorder: (position, length, offset, color, gaps = []) => {
-        ctx.fillStyle = resolveColor(color)
+        ctx.fillStyle = colorOf(color)
         const thickness = Math.floor(cellSize / 2) // 4 pixels for 8px cells
 
         for (let i = 0; i < length; i++) {
@@ -175,14 +116,14 @@ export default function PixelCanvas({
 
       // Draw text at a pixel position
       drawText: (text, x, y, color, font = '8px monospace') => {
-        ctx.fillStyle = resolveColor(color)
+        ctx.fillStyle = colorOf(color)
         ctx.font = font
         ctx.fillText(text, x, y)
       },
 
       // Clear the entire canvas
       clear: () => {
-        ctx.fillStyle = resolveColor(backgroundColor)
+        ctx.fillStyle = colorOf(backgroundColor)
         ctx.fillRect(0, 0, nativeWidth, nativeHeight)
       },
 
@@ -191,7 +132,7 @@ export default function PixelCanvas({
 
       // Set fill style with CSS variable resolution (without drawing)
       setFillStyle: (color) => {
-        ctx.fillStyle = resolveColor(color)
+        ctx.fillStyle = colorOf(color)
       },
 
       // Canvas dimensions
@@ -218,53 +159,17 @@ export default function PixelCanvas({
     onRender(ctx, helpers)
   }, [onRender, createDrawHelpers, renderDeps])
 
-  const displayWidth = canvasSize?.width || nativeWidth * 2
-  const displayHeight = canvasSize?.height || nativeHeight * 2
-
   return (
-    <div
-      ref={containerRef}
-      style={{
-        position: 'relative',
-        width: 'fit-content',
-        cursor: onClick ? 'pointer' : 'default',
-      }}
-      onClick={onClick}
-    >
-      <canvas
-        ref={canvasRef}
-        width={nativeWidth}
-        height={nativeHeight}
-        style={{
-          imageRendering: 'pixelated',
-          imageRendering: 'crisp-edges',
-          width: `${displayWidth}px`,
-          height: `${displayHeight}px`,
-          background: backgroundColor,
-          display: 'block',
-        }}
-      />
-      {overlay && (
-        <div
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '100%',
-            height: '100%',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'rgba(0, 0, 0, 0.7)',
-            color: 'white',
-            fontFamily: 'monospace',
-            textAlign: 'center',
-          }}
-        >
-          {overlay}
-        </div>
-      )}
+    <div ref={stageRef} className="arcade__stage">
+      <div className="arcade__canvas" onClick={onClick}>
+        <canvas
+          ref={canvasRef}
+          width={nativeWidth}
+          height={nativeHeight}
+          style={{ width: nativeWidth * scale, height: nativeHeight * scale, background: backgroundColor }}
+        />
+        {overlay}
+      </div>
     </div>
   )
 }

@@ -1,86 +1,45 @@
-import React, { useState, useEffect, useRef } from 'react'
+import { useEffect, useState } from 'preact/hooks'
 
-export default function SlotText({
-  text = 'VSC Terminal',
-  className = '',
-  tag: Tag = 'span',
-  style: customStyle = {},
-  interval = 15,
-  frameDelay = 50,
-  baseDuration = 600,
-  charDuration = 80,
-  startDelay = 0,
-  pad = true,
-}) {
-  const [displayChars, setDisplayChars] = useState(text.split(''))
-  const loopRef = useRef(null)
-  const startRef = useRef(null)
+const GLYPHS = '!#$&*+<>?'
+const FRAME_MS = 50
+
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+const randomGlyph = () => GLYPHS[Math.floor(Math.random() * GLYPHS.length)]
+
+/**
+ * Text that settles from random glyphs, left to right, when it changes and
+ * again every `interval` seconds.
+ */
+export default function SlotText({ text, interval = 60, baseDuration = 100, charDuration = 30 }) {
+  const [shown, setShown] = useState(text)
 
   useEffect(() => {
-    // const chars = '┤┘┐┌└├┴┬┼ΞλψΩЖФЯѰ'
-    // const chars = '!@#$%^&*-=+<>?ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'
-    // const chars = '10'
-    const chars = '!#$&*+<>?'
+    setShown(text)
+    if (prefersReducedMotion()) return undefined
 
-    const animateOnce = () => {
-      text.split('').forEach((char, i) => {
-        if (char === ' ') return
-        const spinDuration = baseDuration + i * charDuration
-        let elapsed = 0
-
-        const spinInterval = setInterval(() => {
-          setDisplayChars(prev => {
-            const next = [...prev]
-            next[i] = chars[Math.floor(Math.random() * chars.length)]
-            return next
-          })
-          elapsed += frameDelay
-          if (elapsed >= spinDuration) {
-            clearInterval(spinInterval)
-            setDisplayChars(prev => {
-              const next = [...prev]
-              next[i] = text[i]
-              return next
-            })
-          }
-        }, frameDelay)
-      })
+    let frames = null
+    const spin = () => {
+      const startedAt = Date.now()
+      clearInterval(frames)
+      frames = setInterval(() => {
+        const settled = (Date.now() - startedAt - baseDuration) / charDuration
+        if (settled >= text.length) {
+          clearInterval(frames)
+          setShown(text)
+          return
+        }
+        setShown([...text].map((char, i) => (char === ' ' || i < settled ? char : randomGlyph())).join(''))
+      }, FRAME_MS)
     }
 
-    const startDelayMs = startDelay * 1000
-    const intervalMs = interval * 1000
-
-    startRef.current = setTimeout(() => {
-      animateOnce()
-      loopRef.current = setInterval(animateOnce, intervalMs)
-    }, startDelayMs)
-
+    spin()
+    const repeat = setInterval(spin, interval * 1000)
     return () => {
-      clearTimeout(startRef.current)
-      clearInterval(loopRef.current)
+      clearInterval(frames)
+      clearInterval(repeat)
     }
-  }, [text, interval, startDelay, frameDelay, baseDuration, charDuration])
+  }, [text, interval, baseDuration, charDuration])
 
-  return (
-    <Tag
-      className={`cyber-tile ${className}`}
-      style={{
-        display: 'inline-block',
-        whiteSpace: 'nowrap',
-        textAlign: 'center',
-        verticalAlign: 'top',
-        margin: 0,
-        padding: 0,
-        fontFamily: 'var(--font-family-base)',
-        letterSpacing: '0.05em',
-        lineHeight: 1.2,
-        overflow: 'hidden',
-        textOverflow: 'ellipsis',
-        textRendering: 'optimizeSpeed',
-        ...customStyle,
-      }}
-    >
-      {pad ? ` ${displayChars.join('')} ` : displayChars.join('')}
-    </Tag>
-  )
+  return <span aria-hidden="true">{shown}</span>
 }

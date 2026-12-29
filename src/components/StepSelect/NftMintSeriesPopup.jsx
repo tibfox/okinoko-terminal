@@ -1,8 +1,8 @@
 import { useState, useMemo, useCallback, useEffect } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
-import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
-import FormField from '../common/FormField.jsx'
-import NeonSwitch from '../common/NeonSwitch.jsx'
+import TextField from '../ui/TextField.jsx'
+import FormField from '../ui/FormField.jsx'
+import Switch from '../ui/Switch.jsx'
 import NftPropertiesInput from '../common/NftPropertiesInput.jsx'
 import { MAX_TOKEN_ID_LEN, MAX_ADDRESS_LEN, validateAddress } from '../../lib/nftValidation.js'
 import useTrackedContract from '../../lib/useTrackedContract.js'
@@ -16,6 +16,8 @@ function generateRandomPrefix() {
 
 import ADJECTIVES from '../../data/adjectives.json'
 import NOUNS from '../../data/nouns.json'
+import { normalizeReceiver } from '../../lib/tokenFormat.js'
+import Button from '../ui/Button.jsx'
 
 function cryptoRand() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000
@@ -78,14 +80,6 @@ async function findHighestSeriesNumber(hasuraHttp, contractId, prefix, suffix) {
   } catch {
     return null
   }
-}
-
-const normalizeReceiver = (val) => {
-  let next = val.replace(/@/g, '')
-  if (!next.startsWith('hive:') && next.trim() !== '') {
-    next = 'hive:' + next.replace(/^hive:/, '').replace(/^:+/, '')
-  }
-  return next
 }
 
 export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, contractId, collectionInfo, initialTemplateId, hasuraHttp }) {
@@ -334,12 +328,12 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
   }, [idPrefix, sfx, parsedCount, parsedStartNumber])
 
   return (
-    <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '60vh', overflowY: 'auto' }}>
+    <div className="form">
       <FormField label="Recipient" mandatory hintText="The Hive username to mint the series to.">
         {({ labelText }) => (
           <>
-            <FloatingLabelInput label={labelText} type="text" value={to} onChange={handleReceiverChange} placeholder="hive:username" maxLength={MAX_ADDRESS_LEN} style={{ width: '100%' }} />
-            {addressError && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>{addressError}</div>}
+            <TextField label={labelText} type="text" value={to} onChange={handleReceiverChange} placeholder="hive:username" maxLength={MAX_ADDRESS_LEN} />
+            {addressError && <div className="notice notice--err">{addressError}</div>}
           </>
         )}
       </FormField>
@@ -347,98 +341,98 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
       <FormField label="ID Prefix" mandatory hintText="Token IDs will be generated as prefix + number (e.g. 'card-' produces card-1, card-2, ...).">
         {({ labelText }) => (
           <>
-            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'stretch' }}>
-              <FloatingLabelInput label={labelText} type="text" value={idPrefix} maxLength={MAX_TOKEN_ID_LEN} onChange={detectedPattern ? undefined : (e) => setIdPrefix(e.target.value.slice(0, MAX_TOKEN_ID_LEN))} placeholder="e.g. card-" disabled={!!detectedPattern} style={{ flex: 1, opacity: detectedPattern ? 0.5 : 1 }} />
+            <div className="flex gap-2">
+              <TextField label={labelText} type="text" value={idPrefix} maxLength={MAX_TOKEN_ID_LEN} onChange={detectedPattern ? undefined : (e) => setIdPrefix(e.target.value.slice(0, MAX_TOKEN_ID_LEN))} placeholder="e.g. card-" disabled={!!detectedPattern} className="grow" style={{ opacity: detectedPattern ? 0.5 : 1 }} />
               {!detectedPattern && (
                 <>
-                  <button type="button" onClick={handleRandomPrefix} title="Generate random prefix" style={{ border: '1px solid var(--color-primary-darkest)', background: 'transparent', color: 'var(--color-primary)', padding: '0 0.6rem', cursor: 'pointer', fontSize: 'var(--font-size-label)', fontFamily: 'var(--font-family-base)', letterSpacing: '0.05em', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  <Button small onClick={handleRandomPrefix} title="Generate random prefix" className="no-shrink">
                     Random
-                  </button>
-                  <button type="button" onClick={handleAdjNounPrefix} title="Generate adjective+noun prefix" style={{ border: '1px solid var(--color-primary-darkest)', background: 'transparent', color: 'var(--color-primary)', padding: '0 0.6rem', cursor: 'pointer', fontSize: 'var(--font-size-label)', fontFamily: 'var(--font-family-base)', letterSpacing: '0.05em', whiteSpace: 'nowrap', flexShrink: 0 }}>
+                  </Button>
+                  <Button small onClick={handleAdjNounPrefix} title="Generate adjective+noun prefix" className="no-shrink">
                     Adj+Noun
-                  </button>
+                  </Button>
                 </>
               )}
             </div>
-            {prefixError && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>{prefixError}</div>}
-            {generatedIdError && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>{generatedIdError}</div>}
+            {prefixError && <div className="notice notice--err">{prefixError}</div>}
+            {generatedIdError && <div className="notice notice--err">{generatedIdError}</div>}
           </>
         )}
       </FormField>
 
-      <div style={{ display: 'flex', gap: '0.5rem' }}>
-        <div style={{ flex: 1 }}>
+      <div className="flex gap-2">
+        <div className="grow">
           <FormField label="Start Number" mandatory hintText="The first number in the series.">
             {({ labelText }) => (
-              <FloatingLabelInput label={labelText} type="number" min="0" value={startNumber} onChange={detectedPattern ? undefined : (e) => setStartNumber(e.target.value)} disabled={!!detectedPattern} style={{ width: '100%', opacity: detectedPattern ? 0.5 : 1 }} />
+              <TextField label={labelText} type="number" min="0" value={startNumber} onChange={detectedPattern ? undefined : (e) => setStartNumber(e.target.value)} disabled={!!detectedPattern} style={{ opacity: detectedPattern ? 0.5 : 1 }} />
             )}
           </FormField>
         </div>
-        <div style={{ flex: 1 }}>
+        <div className="grow">
           <FormField label="Count" mandatory hintText="Number of tokens to create in this series.">
             {({ labelText }) => (
-              <FloatingLabelInput label={labelText} type="number" min="1" value={count} onChange={(e) => setCount(e.target.value)} style={{ width: '100%' }} />
+              <TextField label={labelText} type="number" min="1" value={count} onChange={(e) => setCount(e.target.value)} />
             )}
           </FormField>
         </div>
-        <div style={{ flex: 1 }}>
+        <div className="grow">
           <FormField label="Suffix" hintText="Appended after number.">
             {({ labelText }) => (
-              <FloatingLabelInput label={labelText} type="text" value={suffix} onChange={detectedPattern ? undefined : (e) => setSuffix(e.target.value)} disabled={!!detectedPattern} style={{ width: '100%', opacity: detectedPattern ? 0.5 : 1 }} />
+              <TextField label={labelText} type="text" value={suffix} onChange={detectedPattern ? undefined : (e) => setSuffix(e.target.value)} disabled={!!detectedPattern} style={{ opacity: detectedPattern ? 0.5 : 1 }} />
             )}
           </FormField>
         </div>
       </div>
 
       {previewIds && (
-        <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', padding: '0.25rem 0' }}>
+        <div className="dim">
           IDs: {previewIds} ({parsedCount} token{parsedCount !== 1 ? 's' : ''})
         </div>
       )}
 
       {loadingNextNumber && (
-        <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', padding: '0.25rem 0' }}>
+        <div className="dim">
           Finding next available number...
         </div>
       )}
 
       {initialTemplateId ? (
-        <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', padding: '0.25rem 0' }}>
-          Template: <span style={{ color: 'var(--color-primary)' }}>{initialTemplateId}</span>
+        <div className="dim">
+          Template: <span className="accent">{initialTemplateId}</span>
         </div>
       ) : (
         <>
           <FormField label="Token Type" hintText="Unique = 1-of-1 NFTs. Editioned = multiple copies per token ID with a max supply.">
             {() => (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Token Type:</span>
-                <span style={{ color: !isEditioned ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Unique</span>
-                <NeonSwitch checked={isEditioned} onChange={setIsEditioned} />
-                <span style={{ color: isEditioned ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Editioned</span>
+              <div className="flex items-center gap-2">
+                <span className="dim no-select">Token Type:</span>
+                <span className="no-select" style={{ color: !isEditioned ? 'var(--accent)' : 'var(--dim)' }}>Unique</span>
+                <Switch checked={isEditioned} onChange={setIsEditioned} />
+                <span className="no-select" style={{ color: isEditioned ? 'var(--accent)' : 'var(--dim)' }}>Editioned</span>
               </div>
             )}
           </FormField>
 
           {isEditioned && (
             <>
-              <div style={{ display: 'flex', gap: '0.5rem' }}>
-                <div style={{ flex: 1 }}>
+              <div className="flex gap-2">
+                <div className="grow">
                   <FormField label="Amount" mandatory hintText="Copies per token ID.">
                     {({ labelText }) => (
-                      <FloatingLabelInput label={labelText} type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: '100%' }} />
+                      <TextField label={labelText} type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
                     )}
                   </FormField>
                 </div>
-                <div style={{ flex: 1 }}>
+                <div className="grow">
                   <FormField label="Max Supply" mandatory hintText="Max supply per token ID.">
                     {({ labelText }) => (
-                      <FloatingLabelInput label={labelText} type="number" min="1" value={maxSupply} onChange={(e) => setMaxSupply(e.target.value)} style={{ width: '100%' }} />
+                      <TextField label={labelText} type="number" min="1" value={maxSupply} onChange={(e) => setMaxSupply(e.target.value)} />
                     )}
                   </FormField>
                 </div>
               </div>
               {amountExceedsSupply && (
-                <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>
+                <div className="notice notice--err">
                   Amount ({parsedAmount}) exceeds max supply ({parsedMaxSupply}).
                 </div>
               )}
@@ -447,22 +441,22 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
 
           <FormField label="Transferable" hintText="Soulbound tokens cannot be transferred after minting.">
             {() => (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Transferable:</span>
-                <span style={{ color: !soulbound ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Yes</span>
-                <NeonSwitch checked={soulbound} onChange={setSoulbound} />
-                <span style={{ color: soulbound ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Soulbound</span>
+              <div className="flex items-center gap-2">
+                <span className="dim no-select">Transferable:</span>
+                <span className="no-select" style={{ color: !soulbound ? 'var(--accent)' : 'var(--dim)' }}>Yes</span>
+                <Switch checked={soulbound} onChange={setSoulbound} />
+                <span className="no-select" style={{ color: soulbound ? 'var(--accent)' : 'var(--dim)' }}>Soulbound</span>
               </div>
             )}
           </FormField>
 
           <FormField label="Use Template NFT" hintText="Use a template NFT whose properties are inherited by all other tokens in the series.">
             {() => (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Use Template NFT:</span>
-                <span style={{ color: !useTemplate ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>No</span>
-                <NeonSwitch checked={useTemplate} onChange={setUseTemplate} />
-                <span style={{ color: useTemplate ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Yes</span>
+              <div className="flex items-center gap-2">
+                <span className="dim no-select">Use Template NFT:</span>
+                <span className="no-select" style={{ color: !useTemplate ? 'var(--accent)' : 'var(--dim)' }}>No</span>
+                <Switch checked={useTemplate} onChange={setUseTemplate} />
+                <span className="no-select" style={{ color: useTemplate ? 'var(--accent)' : 'var(--dim)' }}>Yes</span>
               </div>
             )}
           </FormField>
@@ -481,11 +475,11 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
             <>
               <FormField label="Use 1st NFT as Template" hintText="The first token in the series will hold the properties, all others inherit from it.">
                 {() => (
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <span style={{ color: 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Use 1st NFT as Template:</span>
-                    <span style={{ color: !useFirstAsTemplate ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>No</span>
-                    <NeonSwitch checked={useFirstAsTemplate} onChange={setUseFirstAsTemplate} />
-                    <span style={{ color: useFirstAsTemplate ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Yes</span>
+                  <div className="flex items-center gap-2">
+                    <span className="dim no-select">Use 1st NFT as Template:</span>
+                    <span className="no-select" style={{ color: !useFirstAsTemplate ? 'var(--accent)' : 'var(--dim)' }}>No</span>
+                    <Switch checked={useFirstAsTemplate} onChange={setUseFirstAsTemplate} />
+                    <span className="no-select" style={{ color: useFirstAsTemplate ? 'var(--accent)' : 'var(--dim)' }}>Yes</span>
                   </div>
                 )}
               </FormField>
@@ -493,9 +487,9 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
               {useFirstAsTemplate && (
                 <>
                   {firstGeneratedId && (
-                    <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', padding: '0.25rem 0' }}>
-                      Template NFT: <span style={{ color: 'var(--color-primary)' }}>{firstGeneratedId}</span>
-                      <div style={{ color: 'var(--color-primary-darker)', marginTop: '0.25rem', opacity: 0.7 }}>
+                    <div className="dim">
+                      Template NFT: <span className="accent">{firstGeneratedId}</span>
+                      <div className="dim mt-1">
                         The template NFT is non-transferable and serves only as a properties source for the series.
                       </div>
                     </div>
@@ -515,8 +509,8 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
                 <FormField label="Template NFT ID" mandatory hintText="Token ID of an existing NFT to use as properties template.">
                   {({ labelText }) => (
                     <>
-                      <FloatingLabelInput label={labelText} type="text" value={externalTemplate} maxLength={MAX_TOKEN_ID_LEN} onChange={(e) => setExternalTemplate(e.target.value.slice(0, MAX_TOKEN_ID_LEN))} placeholder="e.g. my-template-nft" style={{ width: '100%' }} />
-                      {externalTemplateError && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>{externalTemplateError}</div>}
+                      <TextField label={labelText} type="text" value={externalTemplate} maxLength={MAX_TOKEN_ID_LEN} onChange={(e) => setExternalTemplate(e.target.value.slice(0, MAX_TOKEN_ID_LEN))} placeholder="e.g. my-template-nft" />
+                      {externalTemplateError && <div className="notice notice--err">{externalTemplateError}</div>}
                     </>
                   )}
                 </FormField>
@@ -526,29 +520,11 @@ export default function NftMintSeriesPopup({ onClose, onSuccess, aioha, user, co
         </>
       )}
 
-      {error && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', padding: '0.25rem 0' }}>{error}</div>}
+      {error && <div className="notice notice--err">{error}</div>}
 
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={!canSubmit}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          background: canSubmit ? 'var(--color-primary-darkest)' : 'transparent',
-          color: canSubmit ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-          padding: '0.75rem 1rem',
-          cursor: canSubmit ? 'pointer' : 'not-allowed',
-          fontSize: 'var(--font-size-base)',
-          letterSpacing: '0.2em',
-          textTransform: 'uppercase',
-          fontFamily: 'var(--font-family-base)',
-          transition: 'all 0.2s ease',
-          opacity: canSubmit ? 1 : 0.4,
-          marginTop: '0.5rem',
-        }}
-      >
+      <Button variant="primary" block onClick={handleSubmit} disabled={!canSubmit}>
         {isProcessing ? 'Minting Series...' : `Mint Series (${parsedCount || 0} tokens)`}
-      </button>
+      </Button>
     </div>
   )
 }

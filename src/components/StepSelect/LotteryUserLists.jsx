@@ -1,41 +1,14 @@
 import { useMemo, useState, useContext, useCallback, useEffect, useRef } from 'preact/hooks'
 import { gql, useQuery } from '@urql/preact'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-  faChevronLeft,
-  faChevronDown,
-  faChevronUp,
-  faCircleInfo,
-  faFilter,
-  faPlusCircle,
-  faUserShield,
-  faTicketAlt,
-  faGlobe,
-  faStar,
-} from '@fortawesome/free-solid-svg-icons'
+import Button from '../ui/Button.jsx'
+import Group from '../ui/Group.jsx'
+import InfoCard from '../ui/InfoCard.jsx'
+import { Tabs } from '../ui/Tabs.jsx'
 import { PopupContext } from '../../popup/context.js'
 import LotteryDetailPopup from './LotteryDetailPopup.jsx'
 import { DEEP_LINK_TYPES, updateUrlToDeepLink, resetUrlFromDeepLink } from '../../hooks/useDeepLink.js'
-import { getAssetSymbolsFromCookie } from '../terminal/providers/NetworkTypeProvider.jsx'
 
 const LOTTERY_VSC_ID = 'vsc1BiM4NC1yeGPCjmq8FC3utX8dByizjcCBk7'
-
-const baseButtonStyle = (active = false) => ({
-  backgroundColor: active ? 'var(--color-primary-darker)' : 'transparent',
-  color: active ? 'black' : 'var(--color-primary-lighter)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.05em',
-  fontStyle: 'normal',
-  fontSize: 'var(--font-size-base)',
-  padding: '0.5em 1em',
-  cursor: 'pointer',
-  border: '1px solid var(--color-primary-darkest)',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-  textAlign: 'left',
-  whiteSpace: 'nowrap',
-})
 
 const LOTTERY_USER_QUERY = gql`
   query LotteryUserLists($user: String!) {
@@ -142,21 +115,7 @@ const useCountdown = (unixTimestamp) => {
   return countdown
 }
 
-const formatAsset = (asset) => {
-  const assetSymbols = getAssetSymbolsFromCookie()
-  const normalized = (asset || 'HIVE').toUpperCase()
-  if (normalized === 'HBD' || normalized === 'TBD') return assetSymbols.HBD
-  return assetSymbols.HIVE
-}
-
-const parseLotteryMeta = (raw) => {
-  const parts = String(raw || '').split('###')
-  return {
-    lotteryPostUrl: parts[0] || '',
-    donationPostUrl: parts[1] || '',
-    additionalDescription: parts.slice(2).join('###') || '',
-  }
-}
+const isDeadlinePassed = (deadline) => deadline * 1000 < Date.now()
 
 // Cookie helpers for lottery group collapse state
 const getLotteryGroupCollapseFromCookie = () => {
@@ -198,7 +157,6 @@ const isSpotlightLottery = (lottery, hasJoined) => {
 
 export default function LotteryUserLists({
   user,
-  isMobile,
   onCreateLottery,
   setParams,
   setFnName,
@@ -207,8 +165,6 @@ export default function LotteryUserLists({
   deepLink,
   clearDeepLink,
 }) {
-  const [lotteriesCollapsed, setLotteriesCollapsed] = useState(false)
-  const [showFilters, setShowFilters] = useState(false)
   const [lotteryStatusFilter, setLotteryStatusFilter] = useState('active')
   const [groupCollapse, setGroupCollapse] = useState(getLotteryGroupCollapseFromCookie)
   const popup = useContext(PopupContext)
@@ -274,10 +230,6 @@ export default function LotteryUserLists({
     })
     return map
   }, [userParticipations])
-
-  const isDeadlinePassed = (deadline) => {
-    return deadline * 1000 < Date.now()
-  }
 
   // All lotteries combined for deep link lookup
   const allLotteries = useMemo(() => {
@@ -357,215 +309,7 @@ export default function LotteryUserLists({
     }
   }, [deepLink, fetching, data, allLotteries, openLotteryDetail, clearDeepLink])
 
-  const handleBuyTickets = useCallback(
-    (lotteryId) => {
-      setContractId?.(LOTTERY_VSC_ID)
-      setFnName?.('join_lottery')
-      setParams?.((prev) => ({
-        ...prev,
-        Lottery: lotteryId,
-        lotteryId: lotteryId,
-      }))
-      setStep?.(2)
-    },
-    [setContractId, setFnName, setParams, setStep]
-  )
-
-  const handleExecuteLottery = useCallback(
-    (lotteryId) => {
-      setContractId?.(LOTTERY_VSC_ID)
-      setFnName?.('execute_lottery')
-      setParams?.((prev) => ({
-        ...prev,
-        'Lottery ID': lotteryId,
-        lotteryId: lotteryId,
-      }))
-      setStep?.(2)
-    },
-    [setContractId, setFnName, setParams, setStep]
-  )
-
-  const handleEditMetadata = useCallback(
-    (lottery) => {
-      if (!lottery) return
-      setContractId?.(LOTTERY_VSC_ID)
-      setFnName?.('change_lottery_metadata')
-      setParams?.((prev) => ({
-        ...prev,
-        'Lottery ID': lottery.id,
-        lotteryId: lottery.id,
-        Metdata: lottery.metadata || '',
-        metadata: lottery.metadata || '',
-      }))
-      setStep?.(2)
-    },
-    [setContractId, setFnName, setParams, setStep]
-  )
-
-  const renderHeader = (label, collapsed, setCollapsed) => (
-   
-    <h3
-      className="cyber-tile"
-      style={{
-        maxWidth: '50%',
-        minWidth: '50%',
-        flex: '1 1 auto',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        cursor: 'pointer',
-        marginTop: '8px',
-      }}
-      onClick={() => setCollapsed((prev) => !prev)}
-      role="button"
-      tabIndex={0}
-      aria-expanded={!collapsed}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault()
-          setCollapsed((prev) => !prev)
-        }
-      }}
-    >
-      <span
-        style={{
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-          paddingTop: '4px',
-          paddingBottom: '4px',
-          flex: '1 1 0',
-          minWidth: 0,
-        }}
-      >
-        {label}
-      </span>
-      <span style={{ marginLeft: 'auto', paddingRight: '8px' }}>
-        <FontAwesomeIcon
-          icon={collapsed ? faChevronDown : faChevronUp}
-          style={{ fontSize: '0.9rem' }}
-        />
-      </span>
-    </h3>
-  )
-
-  const renderEmptyState = (message) => (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        color: 'var(--color-primary-lighter)',
-        fontSize: 'var(--font-size-base)',
-        padding: '8px 2px',
-      }}
-    >
-      <FontAwesomeIcon icon={faCircleInfo}   style={{ fontSize: '0.9rem' }}/>
-      <span>{message}</span>
-    </div>
-  )
-
-  const LotteryItem = ({ lottery }) => {
-    const deadlinePassed = isDeadlinePassed(lottery.deadline)
-    const countdown = useCountdown(lottery.deadline)
-    const isClosed = Boolean(lottery.is_executed)
-    const burnPercent = Number(lottery.burn_percent) || 0
-    const donationPercent =
-      lottery.donation_account && lottery.donation_percent > 0 ? Number(lottery.donation_percent) || 0 : 0
-    const sharePercents = (lottery.winner_shares || '')
-      .split(/[;,]/)
-      .map((s) => Number(s.trim()))
-      .filter((n) => Number.isFinite(n) && n > 0)
-    const creatorName = String(lottery.creator || '').replace(/^hive:/i, '')
-    const winnerCount = lottery.winner_count || sharePercents.length || 1
-
-    return (
-      <div
-        key={`lottery-${lottery.id}`}
-        onClick={() => openLotteryDetail(lottery)}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          padding: '12px',
-          background: 'rgba(0, 0, 0, 0.35)',
-          cursor: 'pointer',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '8px',
-          minHeight: '140px',
-          width: isMobile ? '100%' : '200px',
-          transition: 'border-color 0.2s ease, background 0.2s ease',
-        }}
-        onMouseEnter={(e) => {
-          e.currentTarget.style.borderColor = 'var(--color-primary)'
-          e.currentTarget.style.background = 'rgba(0, 0, 0, 0.5)'
-        }}
-        onMouseLeave={(e) => {
-          e.currentTarget.style.borderColor = 'var(--color-primary-darkest)'
-          e.currentTarget.style.background = 'rgba(0, 0, 0, 0.35)'
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            openLotteryDetail(lottery)
-          }
-        }}
-      >
-        {/* Name */}
-        <div style={{
-          fontWeight: 700,
-          fontSize: 'var(--font-size-base)',
-          color: 'var(--color-primary-lighter)',
-          overflow: 'hidden',
-          textOverflow: 'ellipsis',
-          whiteSpace: 'nowrap',
-        }}>
-          {lottery.name || `Lottery #${lottery.id}`}
-        </div>
-
-        {/* Creator */}
-        <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.85 }}>
-          <span style={{ opacity: 0.7 }}>by </span>
-          <span style={{ color: 'var(--color-primary-lighter)' }}>@{creatorName}</span>
-        </div>
-
-        {/* Stats row */}
-        <div style={{
-          display: 'flex',
-          gap: '12px',
-          fontSize: 'var(--font-size-base)',
-          flexWrap: 'wrap',
-        }}>
-          <span title="Burn percentage">
-            <span style={{ opacity: 0.7 }}>Burn: </span>
-            <span style={{ color: 'var(--color-primary-lighter)' }}>{burnPercent}%</span>
-          </span>
-          {donationPercent > 0 && (
-            <span title="Donation percentage">
-              <span style={{ opacity: 0.7 }}>Donate: </span>
-              <span style={{ color: 'var(--color-primary-lighter)' }}>{donationPercent}%</span>
-            </span>
-          )}
-          <span title="Number of winners">
-            <span style={{ opacity: 0.7 }}>Winners: </span>
-            <span style={{ color: 'var(--color-primary-lighter)' }}>{winnerCount}</span>
-          </span>
-        </div>
-
-        {/* Countdown - prominent at bottom */}
-        <div style={{ marginTop: 'auto' }}>
-          <span style={{
-            color: isClosed ? 'var(--color-primary-lighter)' : (deadlinePassed ? 'var(--color-primary)' : 'var(--color-primary-lighter)'),
-            fontWeight: deadlinePassed && !isClosed ? 700 : 600,
-            fontSize: 'var(--font-size-base)',
-          }}>
-            {isClosed ? 'Closed' : (deadlinePassed ? 'Ready!' : countdown)}
-          </span>
-        </div>
-      </div>
-    )
-  }
+  const renderEmptyState = (message) => <p className="dim">{message}</p>
 
   const renderLotteryList = () => {
     if (fetching) return renderEmptyState('Loading active lotteries…')
@@ -607,140 +351,75 @@ export default function LotteryUserLists({
       }),
     }
 
-    const renderGroupSection = (title, lotteryList, icon, groupKey) => {
-      if (lotteryList.length === 0) return null
-      const isCollapsed = groupCollapse[groupKey]
+    const groups = [
+      { key: 'spotlight', title: 'Spotlight', lotteries: groupedLotteries.spotlight },
+      { key: 'creator', title: 'Created by you', lotteries: groupedLotteries.creator },
+      { key: 'joined', title: 'Joined lotteries', lotteries: groupedLotteries.joined },
+      { key: 'other', title: 'Other lotteries', lotteries: groupedLotteries.other },
+    ]
 
-      return (
-        <div key={title} style={{ marginBottom: '16px' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              marginBottom: '10px',
-              marginRight: '20px',
-              paddingBottom: '6px',
-              borderBottom: '1px solid var(--color-primary-darkest)',
-              cursor: 'pointer',
-            }}
-            onClick={() => toggleGroupCollapse(groupKey)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                toggleGroupCollapse(groupKey)
-              }
-            }}
-          >
-            <FontAwesomeIcon icon={icon} style={{ color: 'var(--color-primary)', fontSize: '0.9rem' }} />
-            <span style={{
-              fontWeight: 700,
-              fontSize: 'var(--font-size-base)',
-              color: 'var(--color-primary-lighter)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              flex: 1,
-            }}>
-              {title} ({lotteryList.length})
-            </span>
-            <FontAwesomeIcon
-              icon={isCollapsed ? faChevronDown : faChevronUp}
-              style={{ fontSize: '0.9rem', opacity: 0.7 }}
-            />
-          </div>
-          {!isCollapsed && (
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '10px',
-              justifyContent: 'center',
-              paddingRight: '12px',
-            }}>
-              {lotteryList.map((lottery) => (
-                <LotteryItem
-                  key={`lottery-${lottery.id}`}
-                  lottery={lottery}
-                />
-              ))}
-            </div>
-          )}
+    return groups.map(({ key, title, lotteries }) => (
+      <Group
+        key={key}
+        title={title}
+        count={lotteries.length}
+        collapsed={groupCollapse[key]}
+        onToggle={() => toggleGroupCollapse(key)}
+      >
+        <div className="cards">
+          {lotteries.map((lottery) => (
+            <LotteryCard key={lottery.id} lottery={lottery} onClick={() => openLotteryDetail(lottery)} />
+          ))}
         </div>
-      )
-    }
-
-    return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {renderGroupSection('Spotlight', groupedLotteries.spotlight, faStar, 'spotlight')}
-        {renderGroupSection('Created by You', groupedLotteries.creator, faUserShield, 'creator')}
-        {renderGroupSection('Joined Lotteries', groupedLotteries.joined, faTicketAlt, 'joined')}
-        {renderGroupSection('Other Lotteries', groupedLotteries.other, faGlobe, 'other')}
-        {filteredLotteries.length === 0 && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: 'var(--color-primary-lighter)',
-            fontSize: 'var(--font-size-base)',
-            padding: '8px 2px',
-          }}>
-            <FontAwesomeIcon icon={faCircleInfo}  style={{ fontSize: '0.9rem' }}/>
-            <span>No lotteries match the current filter.</span>
-          </div>
-        )}
-      </div>
-    )
+      </Group>
+    ))
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-      }}
-    >
-      <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginBottom: '8px', position: 'relative', zIndex: 2, flexWrap: 'wrap' }}>
-        <button
-          onClick={() => setShowFilters((prev) => !prev)}
-          style={baseButtonStyle(showFilters)}
-          title="Toggle filters"
-        >
-          <FontAwesomeIcon icon={showFilters ? faChevronLeft : faFilter}  style={{ fontSize: '0.9rem' }} />
-        </button>
-        {showFilters && (
-          <>
-            {[
-              { key: 'active', label: 'Active' },
-              { key: 'closed', label: 'Closed' },
-            ].map((tab) => (
-              <button
-                key={`lot-${tab.key}`}
-                onClick={() => setLotteryStatusFilter(tab.key)}
-                style={baseButtonStyle(lotteryStatusFilter === tab.key)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </>
-        )}
-        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center' }}>
-        <button
-          onClick={() => onCreateLottery?.()}
-          style={{
-            ...baseButtonStyle(false),
-            backgroundColor: 'var(--color-primary-darker)',
-            color: 'black',
-          }}
-          title="Host Lottery"
-        >
-          <FontAwesomeIcon icon={faPlusCircle}  style={{ fontSize: '0.9rem' }}/>
-          <span>Host Lottery</span>
-        </button>
-        </div>
+    <div className="col gap-3">
+      <div className="flex wrap between gap-2">
+        <Tabs
+          small
+          tabs={[
+            { id: 'active', label: 'Active' },
+            { id: 'closed', label: 'Closed' },
+          ]}
+          activeTab={lotteryStatusFilter}
+          onChange={setLotteryStatusFilter}
+        />
+        <Button small variant="primary" onClick={() => onCreateLottery?.()}>Host lottery</Button>
       </div>
       {renderLotteryList()}
     </div>
+  )
+}
+
+function LotteryCard({ lottery, onClick }) {
+  const countdown = useCountdown(lottery.deadline)
+  const shares = (lottery.winner_shares || '')
+    .split(/[;,]/)
+    .map((share) => Number(share.trim()))
+    .filter((share) => Number.isFinite(share) && share > 0)
+  const donation = lottery.donation_account ? Number(lottery.donation_percent) || 0 : 0
+
+  const status = (() => {
+    if (lottery.is_executed) return { text: 'Closed', tone: 'dim' }
+    if (isDeadlinePassed(lottery.deadline)) return { text: 'Ready to draw!', tone: 'accent' }
+    return { text: countdown, tone: 'bright' }
+  })()
+
+  return (
+    <InfoCard
+      title={lottery.name || `Lottery #${lottery.id}`}
+      by={lottery.creator}
+      facts={[
+        ['Winners', lottery.winner_count || shares.length || 1],
+        ['Burn', `${Number(lottery.burn_percent) || 0}%`],
+        ...(donation > 0 ? [['Donate', `${donation}%`]] : []),
+      ]}
+      footer={status.text}
+      footerTone={status.tone}
+      onClick={onClick}
+    />
   )
 }

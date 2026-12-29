@@ -1,24 +1,19 @@
-import { useMemo, useState, useEffect, useRef } from 'preact/hooks'
+import { useEffect, useMemo, useState } from 'preact/hooks'
 import contractsCfg from '../../data/contracts'
-import TerminalContainer from '../terminal/TerminalContainer.jsx'
+import TerminalWindow from '../terminal/TerminalWindow.jsx'
 import { useAioha } from '@aioha/react-ui'
 import ExecuteForm from './ExecuteForm.jsx'
 import ExecutePreview from './ExecutePreview.jsx'
 import useExecuteHandler from '../../lib/useExecuteHandler.js'
-import NeonButton from '../buttons/NeonButton.jsx'
+import Button from '../ui/Button.jsx'
 import { loadPendingTx } from '../../lib/txBridge.js'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronLeft, faChevronRight, faBolt } from '@fortawesome/free-solid-svg-icons'
-import MobileTabs from '../common/MobileTabs.jsx'
 import ResumedTransactionBanner from '../common/ResumedTransactionBanner.jsx'
-import LoginModal from '../common/LoginModal.jsx'
+import { useLogin } from '../common/LoginProvider.jsx'
+import ActionBar from '../ui/ActionBar.jsx'
 import { useDeviceBreakpoint } from '../../hooks/useDeviceBreakpoint.js'
-import ResizableDivider from '../common/ResizableDivider.jsx'
-import { getCookie, setCookie } from '../../lib/cookies.js'
+import SplitView from '../ui/SplitView.jsx'
 import { gql, useQuery } from '@urql/preact'
 
-const DIVIDER_COOKIE = 'stepExecuteDivider'
-const SPLITTER_WIDTH_PX = 2
 const LOTTERY_VSC_ID = 'vsc1BiM4NC1yeGPCjmq8FC3utX8dByizjcCBk7'
 const DAO_VSC_ID = 'vsc1Ba9AyyUcMnYVoDVsjoJztnPFHNxQwWBPsb'
 const LOTTERY_TICKET_QUERY = gql`
@@ -29,22 +24,6 @@ const LOTTERY_TICKET_QUERY = gql`
     }
   }
 `
-
-const clampPosition = (value, fallback = 0.5) => {
-  if (value === null || value === undefined || value === '') return fallback
-  const num = Number(value)
-  if (!Number.isFinite(num)) return fallback
-  return Math.min(1, Math.max(0, num))
-}
-
-const sortContracts = (list = []) =>
-  [...list].sort((a, b) => {
-    const aIndex = a.sortIndex ?? Number.MAX_SAFE_INTEGER
-    const bIndex = b.sortIndex ?? Number.MAX_SAFE_INTEGER
-    if (aIndex !== bIndex) return aIndex - bIndex
-    return (a.name || '').localeCompare(b.name || '')
-  })
-
 
 export default function StepExecute({
   contractId,
@@ -57,24 +36,8 @@ export default function StepExecute({
   const isMobile = useDeviceBreakpoint()
   const [activePage, setActivePage] = useState('form')
   const [resumedTx, setResumedTx] = useState(null)
-  const [dividerPosition, setDividerPosition] = useState(() => {
-    const saved = typeof document !== 'undefined' ? getCookie(DIVIDER_COOKIE) : null
-    return clampPosition(saved, 0.5)
-  })
-  const [draggingDivider, setDraggingDivider] = useState(false)
   const [assetSharesValid, setAssetSharesValid] = useState(true)
-  const layoutRef = useRef(null)
-  const [showLoginModal, setShowLoginModal] = useState(false)
-  const loginSuccessRef = useRef(false)
-
-  // Show login modal if user is not logged in when the component mounts
-  useEffect(() => {
-    if (!user) {
-      setShowLoginModal(true)
-    } else {
-      setShowLoginModal(false)
-    }
-  }, [user])
+  const { openLogin } = useLogin()
 
   // ✅ load pending tx only after everything mounts
   useEffect(() => {
@@ -87,37 +50,8 @@ export default function StepExecute({
     }, 800) // wait briefly to ensure user/session ready
   }, [])
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return
-    setCookie(DIVIDER_COOKIE, dividerPosition, 30)
-  }, [dividerPosition])
-
-  useEffect(() => {
-    if (!draggingDivider) return
-    const handleMove = (event) => {
-      const clientX = event.touches?.[0]?.clientX ?? event.clientX
-      const rect = layoutRef.current?.getBoundingClientRect()
-      if (!rect) return
-      const relative = (clientX - rect.left) / rect.width
-      const clamped = Math.min(1, Math.max(0, relative))
-      const snapped = clamped < 0.06 ? 0 : clamped > 0.94 ? 1 : clamped
-      setDividerPosition(snapped)
-    }
-    const handleUp = () => setDraggingDivider(false)
-    window.addEventListener('mousemove', handleMove)
-    window.addEventListener('mouseup', handleUp)
-    window.addEventListener('touchmove', handleMove, { passive: false })
-    window.addEventListener('touchend', handleUp)
-    return () => {
-      window.removeEventListener('mousemove', handleMove)
-      window.removeEventListener('mouseup', handleUp)
-      window.removeEventListener('touchmove', handleMove)
-      window.removeEventListener('touchend', handleUp)
-    }
-  }, [draggingDivider])
-
   const sortedContracts = useMemo(
-    () => sortContracts(contractsCfg.contracts || []),
+    () => contractsCfg.contracts || [],
     []
   )
 
@@ -255,7 +189,6 @@ export default function StepExecute({
   const {
     logs,
     pending,
-    waiting,
     jsonPreview,
     handleSend,
     allMandatoryFilled,
@@ -264,34 +197,17 @@ export default function StepExecute({
     clearPendingTransaction,
   } = useExecuteHandler({ contract, fn, params, setParams, resumedTx })
 
-  // Reset success tracking when modal opens (must be after useExecuteHandler)
+  // A call cannot be prepared or sent without a wallet: ask for one, and go
+  // back to the contracts when the user declines.
   useEffect(() => {
-    if (showLoginModal || loginRequired) {
-      loginSuccessRef.current = false
-    }
-  }, [showLoginModal, loginRequired])
-
-  // Show login modal when transaction requires login
-  useEffect(() => {
-    if (loginRequired) {
-      setShowLoginModal(true)
-    }
-  }, [loginRequired])
-
-  // Track if modal was shown to handle close properly
-  const modalWasShownRef = useRef(false)
-  useEffect(() => {
-    if (showLoginModal) {
-      modalWasShownRef.current = true
-    } else if (modalWasShownRef.current) {
-      // Modal was closed - cleanup if login wasn't successful
-      modalWasShownRef.current = false
-      if (!loginSuccessRef.current && !user) {
+    if (user) return
+    openLogin({
+      onCancel: () => {
         clearPendingTransaction()
         setStep(1)
-      }
-    }
-  }, [showLoginModal, user, clearPendingTransaction, setStep])
+      },
+    })
+  }, [user, loginRequired])
 
   const sharesValid =
     winnerSharesSum === null ||
@@ -358,79 +274,18 @@ export default function StepExecute({
     }
   }
 
-  const mobileTabs = useMemo(
-    () => [
-      { id: 'form', label: 'INPUT' },
-      { id: 'preview', label: 'Preview & Logs' },
-    ],
-    []
-  )
-
-  const leftCollapsed = !isMobile && dividerPosition <= 0.05
-  const rightCollapsed = !isMobile && dividerPosition >= 0.95
-  const leftFraction = dividerPosition
-  const rightFraction = Math.max(0, 1 - dividerPosition)
-  const gridTemplateColumns = isMobile
-    ? '1fr'
-    : leftCollapsed
-      ? `0px ${SPLITTER_WIDTH_PX}px 1fr`
-      : rightCollapsed
-        ? `1fr ${SPLITTER_WIDTH_PX}px 0px`
-        : `${leftFraction}fr ${SPLITTER_WIDTH_PX}px ${rightFraction}fr`
-
   return (
-    <>
-      {/* Login Modal - shown when entering form without login or transaction attempted without login */}
-      <LoginModal
-        showModal={showLoginModal}
-        setShowModal={setShowLoginModal}
-        onLoginSuccess={() => {
-          loginSuccessRef.current = true
-        }}
-      />
-
-      <TerminalContainer title="Input & Execute Function"
-      titleOnMinimize="Execute"
-      backgroundColor="rgba(0, 0, 0, 0.5)"
-      >
-        <MobileTabs
-        visible={isMobile}
-        tabs={mobileTabs}
-        activeTab={activePage}
-        onChange={setActivePage}
-      />
-
+    <TerminalWindow title="Input & Execute Function">
       <ResumedTransactionBanner tx={resumedTx} />
-
-      <div
-        style={{
-          display: isMobile ? 'flex' : 'grid',
-          flexDirection: isMobile ? 'column' : 'unset',
-          gridTemplateColumns,
-          gap: isMobile ? '0' : '0',
-          flex: 1,
-          minHeight: 0,
-          height: '100%',
-          width: '100%',
-          overflow: 'hidden',
-          position: 'relative',
-        }}
-        ref={layoutRef}
-      >
-        {/* FORM (hide only on mobile when not active) */}
-        <div
-          style={{
-            display: !isMobile || activePage === 'form' ? 'flex' : 'none',
-            flexDirection: 'column',
-            height: '100%',
-            overflowY: 'auto',
-            flex: 1,
-            minWidth: 0,
-            paddingRight: isMobile ? '0' : '20px',
-            pointerEvents: leftCollapsed ? 'none' : 'auto',
-            visibility: leftCollapsed ? 'hidden' : 'visible',
-          }}
-        >
+      <SplitView
+        cookie="stepExecuteDivider"
+        tabs={[
+          { id: 'form', label: 'Input' },
+          { id: 'preview', label: 'Preview & Logs' },
+        ]}
+        activeTab={activePage}
+        onTabChange={setActivePage}
+        left={
           <ExecuteForm
             user={user}
             contract={contract}
@@ -444,73 +299,15 @@ export default function StepExecute({
             setAssetSharesValid={setAssetSharesValid}
             describeMissing={describeMissing}
           />
-        </div>
-
-        {!isMobile && (
-          <ResizableDivider
-            leftCollapsed={leftCollapsed}
-            rightCollapsed={rightCollapsed}
-            onDragStart={() => setDraggingDivider(true)}
-          />
-        )}
-
-        {/* PREVIEW (always visible on desktop) */}
-        <div
-          style={{
-            display: !isMobile || activePage === 'preview' ? 'flex' : 'none',
-            flexDirection: 'column',
-            height: '100%',
-            overflowY: 'auto',
-            flex: 1,
-            minWidth: 0,
-            paddingLeft: isMobile ? '0' : '20px',
-            pointerEvents: rightCollapsed ? 'none' : 'auto',
-            visibility: rightCollapsed ? 'hidden' : 'visible',
-          }}
-        >
-          <ExecutePreview jsonPreview={jsonPreview} logs={logs} />
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: 'flex',
-          marginTop: '10px',
-          gap: '12px',
-          justifyContent: 'space-between',
-          width: '100%',
-        }}
-      >
-        <NeonButton onClick={() => setStep(1)}>
-          <FontAwesomeIcon icon={faChevronLeft} style={{fontSize:'0.9rem', marginRight: '10px' }} />
-          Back
-        </NeonButton>
-        <div className="next-button-glitter-wrapper">
-          <NeonButton onClick={handleSendAndForward} disabled={!isSendEnabled}>
-            <div className="pixel-sparkle-grid pixel-sparkle-grid-twinkle">
-              {Array.from({ length: 90 }).map((_, i) => (
-                <div key={`twinkle-${i}`} className="pixel-sparkle-twinkle"></div>
-              ))}
-            </div>
-            <div className="pixel-sparkle-grid pixel-sparkle-grid-overlay">
-              {Array.from({ length: 90 }).map((_, i) => (
-                <div key={`overlay-${i}`} className="pixel-sparkle-overlay"></div>
-              ))}
-            </div>
-            <span style={{ position: 'relative', zIndex: 3 }}>
-              {pending ? (
-                'Sending…'
-              ) : (
-                <>
-                  Send
-                  <FontAwesomeIcon icon={faBolt} style={{fontSize:'0.9rem', marginLeft: '10px' }} />
-                </>
-              )}
-            </span>
-          </NeonButton>
-        </div>
-      </div>
-      </TerminalContainer>
-    </>
+        }
+        right={<ExecutePreview jsonPreview={jsonPreview} logs={logs} />}
+      />
+      <ActionBar>
+        <Button onClick={() => setStep(1)}>&lt; Back</Button>
+        <Button variant="primary" onClick={handleSendAndForward} disabled={!isSendEnabled}>
+          {pending ? 'Sending...' : 'Send >'}
+        </Button>
+      </ActionBar>
+    </TerminalWindow>
   )
 }

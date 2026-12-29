@@ -1,19 +1,15 @@
 import { memo } from 'preact/compat'
-import { GAME_STYLES } from './asciiGameEngine.js'
 
-/**
- * Reusable Info Panel for arcade games
- * @param {Array} items - Array of { label, value } objects to display
- */
+/** Score line above a game. items: { label, value, alert } */
 const GameInfoPanel = memo(({ items }) => (
-  <div style={GAME_STYLES.infoPanelMobile}>
-    {items.map((item, idx) => (
-      <div key={idx} style={GAME_STYLES.infoPanelMobileItem}>
-        <span style={GAME_STYLES.infoPanelLabel}>{item.label}</span>
-        <span style={GAME_STYLES.infoPanelValue}>{item.value}</span>
+  <dl className="arcade__info">
+    {items.map(({ label, value, alert }) => (
+      <div key={label} className={alert ? 'err' : undefined}>
+        <dt>{label}</dt>
+        <dd>{value}</dd>
       </div>
     ))}
-  </div>
+  </dl>
 ))
 
 export default GameInfoPanel

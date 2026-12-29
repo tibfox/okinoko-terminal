@@ -1,11 +1,25 @@
-import { useState, useEffect, useContext, useCallback, useRef, useMemo } from 'preact/hooks'
+import { useState, useEffect, useContext, useCallback, useRef } from 'preact/hooks'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faRocket, faCoins, faWallet, faSpinner, faPaperPlane, faFire, faHandshake, faUserShield, faPause, faPlay, faHammer, faClockRotateLeft, faShareFromSquare, faArrowUp, faArrowDown, faSort, faSortUp, faSortDown } from '@fortawesome/free-solid-svg-icons'
+import {
+  faRocket,
+  faPaperPlane,
+  faFire,
+  faHandshake,
+  faUserShield,
+  faPause,
+  faPlay,
+  faHammer,
+  faClockRotateLeft,
+  faShareFromSquare,
+  faArrowUp,
+  faArrowDown,
+} from '@fortawesome/free-solid-svg-icons'
 import { KeyTypes } from '@aioha/aioha'
 import { createClient as createWSClient } from 'graphql-ws'
 import { useAioha } from '@aioha/react-ui'
 import useTrackedContract from '../../lib/useTrackedContract.js'
 import { PopupContext } from '../../popup/context.js'
+import Button from '../ui/Button.jsx'
 import { useNetworkType } from '../terminal/providers/NetworkTypeProvider.jsx'
 import ContractDeployPopup from '../terminal/SubTerminals/ContractDeployPopup.jsx'
 import TokenInitPopup from './TokenInitPopup.jsx'
@@ -18,9 +32,12 @@ import TokenTransferOwnerPopup from './TokenTransferOwnerPopup.jsx'
 import TokenTransferHistoryPopup from './TokenTransferHistoryPopup.jsx'
 import TokenTransferFromPopup from './TokenTransferFromPopup.jsx'
 import TokenAdjustAllowancePopup from './TokenAdjustAllowancePopup.jsx'
+import { shortAccount } from '../../lib/accounts.js'
 import TokenActionMenu from './TokenActionMenu.jsx'
-import { baseButtonStyle } from './daoHelpers.js'
-import DataTable from '../common/DataTable.jsx'
+import DataTable from '../ui/DataTable.jsx'
+import Loading from '../ui/Loading.jsx'
+import SortButton from '../ui/SortButton.jsx'
+import { Tabs } from '../ui/Tabs.jsx'
 
 const TABS = {
   BALANCES: 'balances',
@@ -32,25 +49,6 @@ const TABS = {
 // to avoid calling state setters with new-but-equal data, which would force
 // subtree re-renders on every poll tick.
 const sameShallow = (a, b) => JSON.stringify(a) === JSON.stringify(b)
-
-const tabStyle = (isActive) => ({
-  flex: 1,
-  padding: '10px 12px',
-  background: isActive ? 'var(--color-primary-darker)' : 'transparent',
-  color: isActive ? 'black' : 'var(--color-primary-lighter)',
-  border: '1px solid var(--color-primary-darkest)',
-  cursor: 'pointer',
-  textTransform: 'uppercase',
-  fontSize: 'var(--font-size-base)',
-  letterSpacing: '0.05em',
-  display: 'flex',
-  justifyContent: 'center',
-  alignItems: 'center',
-  gap: '6px',
-  minWidth: '100px',
-  fontFamily: 'var(--font-family-base)',
-  zIndex: 1,
-})
 
 /** Format a numeric balance with the token's decimal places */
 function formatTokenBalance(balance, decimals, showAllDecimals = false) {
@@ -608,18 +606,9 @@ export default function TokenPanel({ user, isMobile }) {
     return sorted
   }, [sortCol, sortDir])
 
-  const SortHeader = ({ label, col, align }) => {
-    const icon = sortCol === col ? (sortDir === 'asc' ? faSortUp : faSortDown) : faSort
-    return (
-      <span
-        onClick={() => handleSort(col)}
-        style={{ cursor: 'pointer', userSelect: 'none', display: 'flex', alignItems: 'center', gap: '4px', justifyContent: align === 'right' ? 'flex-end' : 'flex-start' }}
-      >
-        {label}
-        <FontAwesomeIcon icon={icon} style={{ fontSize: '0.65rem', opacity: sortCol === col ? 1 : 0.3 }} />
-      </span>
-    )
-  }
+  const SortHeader = ({ label, col }) => (
+    <SortButton label={label} direction={sortCol === col ? sortDir : null} onClick={() => handleSort(col)} />
+  )
 
   const handleDeployTokenClick = useCallback(() => {
     if (!user) {
@@ -863,18 +852,18 @@ export default function TokenPanel({ user, isMobile }) {
       : null
 
     const InfoTable = ({ items }) => (
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-base)' }}>
+      <table className="w-full" style={{ borderCollapse: 'collapse' }}>
         <thead>
           <tr>
             {items.map(([label]) => (
-              <th key={label} style={{ padding: '0.35rem 0.5rem', color: 'var(--color-primary-darker)', fontWeight: 400, textAlign: 'left', borderBottom: '1px solid var(--color-primary-darkest)' }}>{label}</th>
+              <th key={label} className="dim left line-bottom" style={{ padding: '0.35rem 0.5rem' }}>{label}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           <tr>
             {items.map(([label, value, accent]) => (
-              <td key={label} style={{ padding: '0.35rem 0.5rem', color: accent || 'var(--color-primary-lightest)', wordBreak: 'break-all' }}>{value}</td>
+              <td key={label} className="break" style={{ padding: '0.35rem 0.5rem', color: accent || 'var(--bright)' }}>{value}</td>
             ))}
           </tr>
         </tbody>
@@ -883,18 +872,8 @@ export default function TokenPanel({ user, isMobile }) {
 
     const SupplyBar = ({ pct }) => (
       <div style={{ padding: '0.25rem 0.5rem 0.5rem' }}>
-        <div style={{
-          width: '100%',
-          height: '4px',
-          background: 'var(--color-primary-darkest)',
-          overflow: 'hidden',
-        }}>
-          <div style={{
-            width: `${pct}%`,
-            height: '100%',
-            background: pct > 90 ? '#ff4444' : 'var(--color-primary)',
-            transition: 'width 0.3s ease',
-          }} />
+        <div className="w-full raise clip" style={{ height: '4px' }}>
+          <div className="h-full" style={{ width: `${pct}%`, background: pct > 90 ? 'var(--err)' : 'var(--accent)', transition: 'width 0.3s ease' }} />
         </div>
       </div>
     )
@@ -902,63 +881,29 @@ export default function TokenPanel({ user, isMobile }) {
     popup?.openPopup?.({
       title: `${info.symbol || '???'} — Token Info`,
       body: () => (
-        <div className="neon-scroll" style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '0.75rem',
-          maxHeight: '60vh',
-          overflowY: 'auto',
-          fontSize: 'var(--font-size-base)',
-        }}>
+        <div className="col gap-3 scroll" style={{ maxHeight: '60vh' }}>
           {/* Header: circular badge + name/owner + balance */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '1rem',
-            padding: '0.5rem 0',
-          }}>
-            <div style={{
-              width: '80px',
-              height: '80px',
-              borderRadius: '50%',
-              border: '2px solid var(--color-primary-darkest)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              background: 'rgba(0, 0, 0, 0.5)',
-            }}>
-              <span style={{
-                color: 'var(--color-primary)',
-                fontSize: '1.5rem',
-                fontWeight: 700,
-                letterSpacing: '0.05em',
-              }}>{(info.symbol || '???').slice(0, 4)}</span>
+          <div className="flex items-center gap-3" style={{ padding: '0.5rem 0' }}>
+            <div className="flex items-center justify-center no-shrink well" style={{ width: '80px', height: '80px', borderRadius: '50%', border: '2px solid var(--line)' }}>
+              <span className="accent" style={{ fontSize: '1.5rem' }}>{(info.symbol || '???').slice(0, 4)}</span>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0, flex: 1 }}>
-              <div style={{ color: 'var(--color-primary-lightest)', fontSize: '1.5rem', fontWeight: 700 }}>
+            <div className="col gap-1 min-w-0 grow">
+              <div className="bright" style={{ fontSize: '1.5rem' }}>
                 {info.name || 'Unknown Token'}
                 {info.paused && (
-                  <span style={{ color: '#ff4444', marginLeft: '0.5rem', fontSize: 'var(--font-size-base)', fontWeight: 400 }}>
-                    <FontAwesomeIcon icon={faPause} style={{ marginRight: '0.25rem' }} />
+                  <span className="err ml-2">
+                    <FontAwesomeIcon icon={faPause} className="mr-1" />
                     PAUSED
                   </span>
                 )}
               </div>
-              <div style={{ color: 'var(--color-primary-darker)', wordBreak: 'break-all' }}>
+              <div className="dim break">
                 {info.owner || '-'}
               </div>
             </div>
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'flex-end',
-              flexShrink: 0,
-              border: '1px solid var(--color-primary-darkest)',
-              padding: '0.5rem 0.75rem',
-            }}>
-              <div style={{ color: 'var(--color-primary-darker)' }}>Your Balance</div>
-              <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>
+            <div className="col items-end no-shrink line" style={{ padding: '0.5rem 0.75rem' }}>
+              <div className="dim">Your Balance</div>
+              <div className="bright">
                 {formatTokenBalance(balance, decimals)} {info.symbol || '???'}
               </div>
             </div>
@@ -968,7 +913,7 @@ export default function TokenPanel({ user, isMobile }) {
           <InfoTable items={[
             ['Current Supply', formatTokenBalance(info.supply || 0, decimals, true)],
             ['Max Supply', info.maxSupply ? formatTokenBalance(info.maxSupply, decimals, true) : 'Unlimited'],
-            ...(supplyPct !== null ? [['Minted', `${supplyPct.toFixed(1)}%`, supplyPct > 90 ? '#ff4444' : undefined]] : []),
+            ...(supplyPct !== null ? [['Minted', `${supplyPct.toFixed(1)}%`, supplyPct > 90 ? 'var(--err)' : undefined]] : []),
           ]} />
           {supplyPct !== null && <SupplyBar pct={supplyPct} />}
 
@@ -976,10 +921,10 @@ export default function TokenPanel({ user, isMobile }) {
           <InfoTable items={[
             ['Contract', (
               <a
-                href={`https://vsc.techcoderx.com/contract/${contractId}`}
+                href={`${networkConfig.explorerUrl}/contract/${contractId}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ color: 'var(--color-primary)', textDecoration: 'none' }}
+                className="accent"
               >
                 {contractId.slice(0, 8)}...
               </a>
@@ -1057,19 +1002,14 @@ export default function TokenPanel({ user, isMobile }) {
 
   const renderBalancesTab = () => {
     if (!user) {
-      return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>Log in to see your token balances.</p>
+      return <p className="dim">Log in to see your token balances.</p>
     }
     if (loading || loadingBalances) {
-      return (
-        <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>
-          <FontAwesomeIcon icon={faSpinner} spin style={{ marginRight: '6px' }} />
-          Loading balances...
-        </p>
-      )
+      return <Loading>Loading balances...</Loading>
     }
 
     if (userBalances.length === 0) {
-      return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No token balances found.</p>
+      return <p className="dim">No token balances found.</p>
     }
 
     return (
@@ -1092,12 +1032,10 @@ export default function TokenPanel({ user, isMobile }) {
           cells: [
             {
               content: (
-                <span onClick={() => handleTokenInfoClick(b.contractId)} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                  <FontAwesomeIcon icon={b.paused ? faPause : faCoins} style={{ fontSize: '0.75rem', opacity: b.paused ? 0.6 : 0.5 }} title={b.paused ? 'Paused' : ''} />
-                  {b.symbol || '???'}
-                </span>
+                <button type="button" className="link-button accent" onClick={() => handleTokenInfoClick(b.contractId)}>
+                  {b.symbol || '???'}{b.paused && ' (paused)'}
+                </button>
               ),
-              style: { fontWeight: 700, color: b.paused ? 'var(--color-primary-darker)' : 'var(--color-primary)' },
             },
             b.name,
             { content: formatTokenBalance(b.balance, b.decimals), style: { textAlign: 'right' } },
@@ -1121,26 +1059,21 @@ export default function TokenPanel({ user, isMobile }) {
 
   const renderAllowancesTab = () => {
     if (!user) {
-      return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>Log in to see your allowances.</p>
+      return <p className="dim">Log in to see your allowances.</p>
     }
     if (loading || loadingBalances) {
-      return (
-        <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>
-          <FontAwesomeIcon icon={faSpinner} spin style={{ marginRight: '6px' }} />
-          Loading allowances...
-        </p>
-      )
+      return <Loading>Loading allowances...</Loading>
     }
 
     if (userAllowances.length === 0 && ownerAllowances.length === 0) {
-      return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No allowances found.</p>
+      return <p className="dim">No allowances found.</p>
     }
 
     return (
       <>
         {userAllowances.length > 0 && (
           <>
-            <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', padding: '8px 2px' }}>
+            <div className="dim" style={{ padding: '8px 2px' }}>
               Spending Allowances
             </div>
             <DataTable
@@ -1162,12 +1095,10 @@ export default function TokenPanel({ user, isMobile }) {
                 cells: [
                   {
                     content: (
-                      <span onClick={() => handleTokenInfoClick(a.contractId)} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                        <FontAwesomeIcon icon={a.paused ? faPause : faCoins} style={{ fontSize: '0.75rem', opacity: a.paused ? 0.6 : 0.5 }} title={a.paused ? 'Paused' : ''} />
-                        {a.symbol || '???'}
-                      </span>
+                      <button type="button" className="link-button accent" onClick={() => handleTokenInfoClick(a.contractId)}>
+                  {a.symbol || '???'}{a.paused && ' (paused)'}
+                </button>
                     ),
-                    style: { fontWeight: 700, color: a.paused ? 'var(--color-primary-darker)' : 'var(--color-primary)' },
                   },
                   a.owner,
                   { content: formatTokenBalance(a.allowance, a.decimals), style: { textAlign: 'right' } },
@@ -1187,7 +1118,7 @@ export default function TokenPanel({ user, isMobile }) {
 
         {ownerAllowances.length > 0 && (
           <>
-            <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', padding: '8px 2px', marginTop: userAllowances.length > 0 ? '1rem' : 0 }}>
+            <div className="dim" style={{ padding: '8px 2px', marginTop: userAllowances.length > 0 ? '1rem' : 0 }}>
               Granted Allowances
             </div>
             <DataTable
@@ -1209,14 +1140,12 @@ export default function TokenPanel({ user, isMobile }) {
                 cells: [
                   {
                     content: (
-                      <span onClick={() => handleTokenInfoClick(a.contractId)} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                        <FontAwesomeIcon icon={a.paused ? faPause : faCoins} style={{ fontSize: '0.75rem', opacity: a.paused ? 0.6 : 0.5 }} title={a.paused ? 'Paused' : ''} />
-                        {a.symbol || '???'}
-                      </span>
+                      <button type="button" className="link-button accent" onClick={() => handleTokenInfoClick(a.contractId)}>
+                  {a.symbol || '???'}{a.paused && ' (paused)'}
+                </button>
                     ),
-                    style: { fontWeight: 700, color: a.paused ? 'var(--color-primary-darker)' : 'var(--color-primary)' },
                   },
-                  a.spender,
+                  <span title={a.spender}>{shortAccount(a.spender)}</span>,
                   { content: formatTokenBalance(a.allowance, a.decimals), style: { textAlign: 'right' } },
                   {
                     content: (
@@ -1238,15 +1167,10 @@ export default function TokenPanel({ user, isMobile }) {
 
   const renderYourTokensTab = () => {
     if (!user) {
-      return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>Log in to see your deployed tokens.</p>
+      return <p className="dim">Log in to see your deployed tokens.</p>
     }
     if (loading) {
-      return (
-        <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>
-          <FontAwesomeIcon icon={faSpinner} spin style={{ marginRight: '6px' }} />
-          Loading your token contracts...
-        </p>
-      )
+      return <Loading>Loading your token contracts...</Loading>
     }
     // Filter out tokens where ownership has been transferred away
     const ownedTokens = userTokens.filter((t) => {
@@ -1256,7 +1180,7 @@ export default function TokenPanel({ user, isMobile }) {
     })
 
     if (ownedTokens.length === 0) {
-      return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>You haven't deployed any tokens yet.</p>
+      return <p className="dim">You haven't deployed any tokens yet.</p>
     }
     return (
       <DataTable
@@ -1285,21 +1209,19 @@ export default function TokenPanel({ user, isMobile }) {
             cells: [
               {
                 content: (
-                  <span onClick={() => handleTokenInfoClick(t.id)} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
-                    <FontAwesomeIcon icon={state?.paused ? faPause : faCoins} style={{ fontSize: '0.75rem', opacity: state?.paused ? 0.6 : 0.5 }} title={state?.paused ? 'Paused' : ''} />
-                    {(isInitialized && state.symbol) || '???'}
-                  </span>
+                  <button type="button" className="link-button accent" onClick={() => handleTokenInfoClick(t.id)}>
+                  {(isInitialized && state.symbol) || '???'}{state?.paused && ' (paused)'}
+                </button>
                 ),
-                style: { fontWeight: 700, color: state?.paused ? 'var(--color-primary-darker)' : 'var(--color-primary)' },
               },
               (isInitialized && state.name) || t.name,
               {
                 content: (
                   <a
-                    href={`https://vsc.techcoderx.com/contract/${t.id}`}
+                    href={`${networkConfig.explorerUrl}/contract/${t.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    style={{ color: 'var(--color-primary)', textDecoration: 'none' }}
+                    className="accent"
                   >
                     {t.id.slice(0, 8)}…
                   </a>
@@ -1333,55 +1255,28 @@ export default function TokenPanel({ user, isMobile }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      {/* Tab bar */}
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '4px' }}>
-        <button
-          className="tabs-button"
-          onClick={() => setActiveTab(TABS.BALANCES)}
-          style={tabStyle(activeTab === TABS.BALANCES)}
-        >
-          <FontAwesomeIcon icon={faWallet} style={{ fontSize: '0.75em' }} />
-          <span>Balances</span>
-        </button>
-        <button
-          className="tabs-button"
-          onClick={() => setActiveTab(TABS.ALLOWANCES)}
-          style={tabStyle(activeTab === TABS.ALLOWANCES)}
-        >
-          <FontAwesomeIcon icon={faHandshake} style={{ fontSize: '0.75em' }} />
-          <span>Allowances</span>
-        </button>
-        <button
-          className="tabs-button"
-          onClick={() => setActiveTab(TABS.YOUR_TOKENS)}
-          style={tabStyle(activeTab === TABS.YOUR_TOKENS)}
-        >
-          <FontAwesomeIcon icon={faCoins} style={{ fontSize: '0.75em' }} />
-          <span>Your Tokens</span>
-        </button>
-      </div>
-
-      {/* Tab content */}
-      <div style={{ paddingRight: '12px' }}>
-        {activeTab === TABS.BALANCES && renderBalancesTab()}
-        {activeTab === TABS.ALLOWANCES && renderAllowancesTab()}
-        {activeTab === TABS.YOUR_TOKENS && (
-          <>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
-              <button
-                onClick={handleDeployTokenClick}
-                style={baseButtonStyle(false)}
-                title="Deploy your own token contract"
-              >
-                <FontAwesomeIcon icon={faRocket} style={{ fontSize: '0.9rem' }} />
-                <span>Deploy Your Own Token</span>
-              </button>
-            </div>
-            {renderYourTokensTab()}
-          </>
-        )}
-      </div>
+    <div className="col gap-3">
+      <Tabs
+        tabs={[
+          { id: TABS.BALANCES, label: 'Balances' },
+          { id: TABS.ALLOWANCES, label: 'Allowances' },
+          { id: TABS.YOUR_TOKENS, label: 'Your Tokens' },
+        ]}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+      />
+      {activeTab === TABS.BALANCES && renderBalancesTab()}
+      {activeTab === TABS.ALLOWANCES && renderAllowancesTab()}
+      {activeTab === TABS.YOUR_TOKENS && (
+        <>
+          <div>
+            <Button small variant="primary" onClick={handleDeployTokenClick} title="Deploy your own token contract">
+              Create token
+            </Button>
+          </div>
+          {renderYourTokensTab()}
+        </>
+      )}
     </div>
   )
 }

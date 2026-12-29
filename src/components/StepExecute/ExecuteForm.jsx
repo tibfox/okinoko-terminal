@@ -1,30 +1,33 @@
-import { useState, useEffect, useMemo, useContext, useRef } from 'preact/hooks'
+import { useState, useEffect, useMemo, useRef } from 'preact/hooks'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import {
   faCheck,
   faPlusCircle,
   faTimes,
 } from '@fortawesome/free-solid-svg-icons'
-import NeonSwitch from '../common/NeonSwitch.jsx'
+import Switch from '../ui/Switch.jsx'
 import ImageUploadField from '../common/ImageUploadField.jsx'
 import MetaInputField from '../common/MetaInputField.jsx'
-import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
-import { CyberContainer } from '../common/CyberContainer.jsx'
+import TextField from '../ui/TextField.jsx'
+import { Collapsible } from '../ui/Collapsible.jsx'
+import Notice from '../ui/Notice.jsx'
 import { useAccountBalances } from '../terminal/providers/AccountBalanceProvider.jsx'
 import { useAssetSymbols } from '../terminal/providers/NetworkTypeProvider.jsx'
-import { PopupContext } from '../../popup/context.js'
+import { useDeviceBreakpoint } from '../../hooks/useDeviceBreakpoint.js'
 import { useQuery } from '@urql/preact'
-import NeonListDropdown from '../common/NeonListDropdown.jsx'
+import Dropdown from '../ui/Dropdown.jsx'
 import LotteryDropdown from '../common/LotteryDropdown.jsx'
 import EscrowDropdown from '../common/EscrowDropdown.jsx'
-import InfoIcon from '../common/InfoIcon.jsx'
+import InfoIcon from '../ui/InfoIcon.jsx'
 import GamblingInfoIcon from '../common/GamblingInfoIcon.jsx'
-import FormField from '../common/FormField.jsx'
-import NeonListInput from '../common/NeonListInput.jsx'
+import FormField from '../ui/FormField.jsx'
+import ListInput from '../ui/ListInput.jsx'
 import WinnerSharesInput from '../common/WinnerSharesInput.jsx'
 import WinnerPrizesInput from '../common/WinnerPrizesInput.jsx'
 import AssetAmountInput from '../common/AssetAmountInput.jsx'
 import WizardContainer from '../common/WizardContainer.jsx'
+import Button from '../ui/Button.jsx'
+import IconButton from '../ui/IconButton.jsx'
 
 const DAO_VSC_ID = 'vsc1Ba9AyyUcMnYVoDVsjoJztnPFHNxQwWBPsb'
 const DAO_PROPOSAL_PREFILL_KEY = 'daoProposalProjectId'
@@ -72,9 +75,8 @@ export default function ExecuteForm({
   setAssetSharesValid,
   describeMissing,
 }) {
-  const [isMobile, setIsMobile] = useState(false)
+  const isMobile = useDeviceBreakpoint()
   const [insufficient, setInsufficient] = useState(false)
-  const { openPopup } = useContext(PopupContext)
   const { balances: accountBalances } = useAccountBalances()
   const assetSymbols = useAssetSymbols()
   const [daoProjects, setDaoProjects] = useState([])
@@ -141,13 +143,6 @@ export default function ExecuteForm({
     }
   }, [accountBalances])
 
-  // Handle mobile layout
-  useEffect(() => {
-    const handleResize = () => setIsMobile(window.innerWidth < 900)
-    handleResize()
-    window.addEventListener('resize', handleResize)
-    return () => window.removeEventListener('resize', handleResize)
-  }, [])
 
   // Default RC limit
   useEffect(() => {
@@ -574,15 +569,6 @@ export default function ExecuteForm({
     editingInputRef.current?.focus()
   }, [editingOptionIndex])
 
-  const selectedDaoProject = useMemo(() => {
-    if (!projectIdParam) return null
-    const pid =
-      params[projectIdParam.name] ??
-      params[projectIdParam.payloadName || projectIdParam.name]
-    if (pid === undefined || pid === null || pid === '') return null
-    return daoProjects.find((p) => Number(p.id) === Number(pid)) || null
-  }, [daoProjects, params, projectIdParam])
-
   const proposalIsPoll =
     params?.proposalIsPoll === true || params?.is_poll === true
 
@@ -765,39 +751,17 @@ export default function ExecuteForm({
     const checked = !!params[p.name]
     const labelText = `${p.name}${p.mandatory || p.displayAsMandatory ? ' *' : ''}`
     return (
-      <div style={{ position: 'relative' }}>
-        <span style={{
-          position: 'absolute',
-          top: 0,
-          left: '12px',
-          transform: 'translateY(-50%)',
-          background: 'var(--color-cyber-bg)',
-          color: 'var(--color-primary-lighter)',
-          fontSize: 'var(--font-size-label)',
-          fontWeight: 500,
-          letterSpacing: '0.15em',
-          textTransform: 'uppercase',
-          padding: '2px 8px',
-          zIndex: 1,
-          clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)',
-        }}>
+      <div className="relative">
+        <span className="field__label">
           {labelText}
         </span>
         <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            padding: '16px',
-            border: '1px solid var(--color-primary-darkest)',
-            background: 'rgba(0, 0, 0, 0.6)',
-            minHeight: '50px',
-          }}
+          className="flex items-center gap-3 p-3 line well" style={{ minHeight: '50px' }}
         >
-          <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+          <span className="text">
             {leftLabel}
           </span>
-          <NeonSwitch
+          <Switch
             name=""
             checked={checked}
             onChange={(val) =>
@@ -807,7 +771,7 @@ export default function ExecuteForm({
               }))
             }
           />
-          <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+          <span className="text">
             {rightLabel}
           </span>
         </div>
@@ -874,26 +838,12 @@ export default function ExecuteForm({
       }
 
       return (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            alignItems: 'flex-start',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              width: '100%',
-            }}
-          >
-            <div style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+        <div className="col gap-2 items-start">
+          <div className="flex items-center between w-full">
+            <div className="text">
               {labelText}
             </div>
-            <NeonSwitch
+            <Switch
               name={participantsListMode ? 'List Mode' : 'Paste Mode'}
               checked={participantsListMode}
               onChange={setParticipantsListMode}
@@ -901,7 +851,7 @@ export default function ExecuteForm({
           </div>
 
           {participantsListMode ? (
-            <NeonListInput
+            <ListInput
               items={participantsList}
               onChange={updateParticipants}
               placeholder="@username or hive:username"
@@ -921,22 +871,12 @@ export default function ExecuteForm({
                 }))
               }}
               placeholder="Paste addresses (semicolon, comma, or space separated)&#10;Examples:&#10;hive:alice;hive:bob;hive:charlie&#10;@alice @bob @charlie&#10;hive:alice, hive:bob, hive:charlie"
-              style={{
-                background: 'transparent',
-                border: '1px solid var(--color-primary-darkest)',
-                color: 'var(--color-primary-lighter)',
-                padding: '8px',
-                minHeight: '100px',
-                width: '100%',
-                fontFamily: 'var(--font-family-base)',
-                fontSize: 'var(--font-size-base)',
-                resize: 'vertical',
-              }}
+              className="line text p-2 w-full" style={{ minHeight: '100px', resize: 'vertical' }}
             />
           )}
 
           {participantsList.length > 0 && (
-            <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lighter)', opacity: 0.8 }}>
+            <div className="dim">
               {participantsList.length} participant{participantsList.length !== 1 ? 's' : ''}
             </div>
           )}
@@ -1094,15 +1034,8 @@ export default function ExecuteForm({
       }, [assetGroupsValid])
 
       return (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            alignItems: 'flex-start',
-          }}
-        >
-          <div style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+        <div className="col gap-2 items-start">
+          <div className="text">
             {labelText}
           </div>
           <WinnerSharesInput
@@ -1110,14 +1043,7 @@ export default function ExecuteForm({
             onChange={updateAssetGroups}
             winnerCount={winnerCount}
           />
-          <div
-            style={{
-              fontSize: 'var(--font-size-base)',
-              color: 'var(--color-primary-lighter)',
-              opacity: 0.7,
-              fontStyle: 'italic',
-            }}
-          >
+          <div className="dim">
             Leave empty to distribute all assets equally among winners
           </div>
         </div>
@@ -1142,29 +1068,15 @@ export default function ExecuteForm({
       }
 
       return (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            alignItems: 'flex-start',
-          }}
-        >
-          <div style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+        <div className="col gap-2 items-start">
+          <div className="text">
             {labelText}
           </div>
           <WinnerPrizesInput
             winners={Array.isArray(winners) ? winners : []}
             onChange={updateWinners}
           />
-          <div
-            style={{
-              fontSize: 'var(--font-size-base)',
-              color: 'var(--color-primary-lighter)',
-              opacity: 0.7,
-              fontStyle: 'italic',
-            }}
-          >
+          <div className="dim">
             Each winner can have {assetSymbols.HIVE} and/or {assetSymbols.HBD} prizes. Each asset must use the same mode (percentage or fixed) across all winners.
           </div>
         </div>
@@ -1187,12 +1099,6 @@ export default function ExecuteForm({
         .sort((a, b) => b - a)
       const total = shareList.reduce((sum, n) => sum + n, 0)
       const remaining = 100 - total
-      const shareInputStyle = {
-        background: 'transparent',
-        border: '1px solid var(--color-primary-darkest)',
-        color: 'var(--color-primary-lighter)',
-        padding: '6px 8px',
-      }
 
       const updateShares = (nextList) => {
         const sanitized = nextList
@@ -1236,26 +1142,13 @@ export default function ExecuteForm({
       }
 
       return (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '8px',
-            alignItems: 'flex-start',
-          }}
-        >
-          <div style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+        <div className="col gap-2 items-start">
+          <div className="text">
             {labelText}
           </div>
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '8px',
-            }}
-          >
+          <div className="flex wrap gap-2">
             {shareList.length === 0 ? (
-              <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.8, fontSize: 'var(--font-size-base)' }}>
+              <span className="dim">
                 No shares yet.
               </span>
             ) : (
@@ -1263,14 +1156,7 @@ export default function ExecuteForm({
                 editingShareIndex === idx ? (
                   <div
                     key={`share-edit-${idx}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      background: 'rgba(0,0,0,0.4)',
-                      border: '1px solid var(--color-primary-darkest)',
-                      padding: '6px 8px',
-                    }}
+                    className="flex items-center gap-1 well line" style={{ padding: '6px 8px' }}
                   >
                     <input
                       ref={(el) => {
@@ -1286,85 +1172,53 @@ export default function ExecuteForm({
                           confirmEditShare()
                         }
                       }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px solid var(--color-primary-darkest)',
-                        color: 'var(--color-primary-lighter)',
-                        padding: '4px 6px',
-                        width: '80px',
-                      }}
+                      className="input" style={{ width: '80px' }}
                     />
-                    <span style={{ color: 'var(--color-primary-lighter)' }}>%</span>
-                    <button
+                    <span className="text">%</span>
+                    <IconButton
+                      small
+                      variant="quiet"
                       onClick={confirmEditShare}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary)',
-                        cursor: 'pointer',
-                      }}
-                      title="Confirm share"
-                    >
-                      <FontAwesomeIcon icon={faCheck} style={{fontSize:'0.9rem'}} />
-                    </button>
+                      title="Confirm share">OK</IconButton>
                     <button
                       onClick={() => removeShare(idx)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary-lighter)',
-                        cursor: 'pointer',
-                      }}
+                      className="text pointer"
                       title="Delete share"
                     >
-                      <FontAwesomeIcon icon={faTimes} style={{fontSize:'0.9rem'}} />
+                      <FontAwesomeIcon icon={faTimes} />
                     </button>
                   </div>
                 ) : (
                   <div
                     key={`share-${idx}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '6px 8px',
-                      border: '1px solid var(--color-primary-darkest)',
-                      background: 'rgba(0,0,0,0.35)',
-                      cursor: 'pointer',
-                    }}
+                    className="flex items-center gap-1 line well pointer" style={{ padding: '6px 8px' }}
                     onClick={() => {
                       setEditingShareIndex(idx)
                       setEditingShareText(String(share))
                     }}
                     title="Click to edit"
                   >
-                    <span style={{ color: 'var(--color-primary-lighter)' }}>{share}%</span>
+                    <span className="text">{share}%</span>
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
                         removeShare(idx)
                       }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary-lighter)',
-                        cursor: 'pointer',
-                      }}
+                      className="text pointer"
                       title="Delete share"
                     >
-                      <FontAwesomeIcon icon={faTimes} style={{fontSize:'0.9rem'}} />
+                      <FontAwesomeIcon icon={faTimes} />
                     </button>
                   </div>
                 )
               )
             )}
           </div>
-          <div style={{ color: total === 100 ? 'var(--color-primary)' : 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)', opacity: total === 100 ? 1 : 0.8 }}>
+          <div style={{ color: total === 100 ? 'var(--accent)' : 'var(--text)', opacity: total === 100 ? 1 : 0.8 }}>
             Total: {total}% {total === 100 ? '' : `(${remaining}% remaining)`}
           </div>
           {showNewShareInput ? (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div className="flex items-center gap-2">
               <input
                 ref={newShareInputRef}
                 type="number"
@@ -1378,47 +1232,18 @@ export default function ExecuteForm({
                     confirmNewShare()
                   }
                 }}
-                style={{
-                  ...shareInputStyle,
-                  width: '120px',
-                }}
+                style={{ width: '120px' }}
               />
-              <button
-                onClick={confirmNewShare}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  background: 'transparent',
-                  border: '1px solid var(--color-primary-darkest)',
-                  color: newShareText.trim() ? 'var(--color-primary)' : 'gray',
-                  padding: '6px 10px',
-                  cursor: 'pointer',
-                }}
-                title="Add share"
-              >
-                <FontAwesomeIcon icon={faPlusCircle} style={{fontSize:'0.9rem'}} />
+              <Button small onClick={confirmNewShare} title="Add share">
+                <FontAwesomeIcon icon={faPlusCircle} />
                 <span>Add</span>
-              </button>
+              </Button>
             </div>
           ) : (
-            <button
-              onClick={() => setShowNewShareInput(true)}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                background: 'transparent',
-                border: '1px solid var(--color-primary-darkest)',
-                color: 'var(--color-primary-lighter)',
-                padding: '6px 10px',
-                cursor: 'pointer',
-              }}
-              title="Add share"
-            >
-              <FontAwesomeIcon icon={faPlusCircle} style={{fontSize:'0.9rem'}} />
+            <Button small onClick={() => setShowNewShareInput(true)} title="Add share">
+              <FontAwesomeIcon icon={faPlusCircle} />
               <span>Add share</span>
-            </button>
+            </Button>
           )}
         </div>
       )
@@ -1443,8 +1268,8 @@ export default function ExecuteForm({
         return num.toFixed(3)
       }
       return (
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <FloatingLabelInput
+        <div className="flex items-center gap-2">
+          <TextField
             label={labelText}
             type="number"
             value={params[p.name] ?? ''}
@@ -1472,9 +1297,8 @@ export default function ExecuteForm({
             min={p.min}
             max={p.max}
             step="0.001"
-            style={{ marginTop: '4px' }}
           />
-          <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.9, marginTop: '4px' }}>HIVE</span>
+          <span className="text mt-1">HIVE</span>
         </div>
       )
     }
@@ -1486,32 +1310,29 @@ export default function ExecuteForm({
         setLotteryMetaFields((prev) => ({ ...prev, [field]: nextVal }))
       }
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <FloatingLabelInput
+        <div className="col gap-2">
+          <TextField
             label="Lottery Post URL"
             type="text"
             placeholder="https://example.com"
             value={lotteryMetaFields.lotteryPostUrl}
             onChange={updateField('lotteryPostUrl')}
-            style={{ marginTop: '4px' }}
           />
           {showDonationField && (
-            <FloatingLabelInput
+            <TextField
               label="Donation Post URL"
               type="text"
               placeholder="https://example.com"
               value={lotteryMetaFields.donationPostUrl}
               onChange={updateField('donationPostUrl')}
-              style={{ marginTop: '4px' }}
             />
           )}
-          <FloatingLabelInput
+          <TextField
             label="Additional Description"
             type="text"
             placeholder="Optional details"
             value={lotteryMetaFields.additionalDescription}
             onChange={updateField('additionalDescription')}
-            style={{ marginTop: '4px' }}
           />
         </div>
       )
@@ -1565,7 +1386,7 @@ export default function ExecuteForm({
         return parts.join(' • ')
       }
       return (
-        <NeonListDropdown
+        <Dropdown
           value={value}
           onChange={(val) => {
             const numericVal = Number(val)
@@ -1599,7 +1420,6 @@ export default function ExecuteForm({
             label: optionLabel(proj),
             subtitle: optionSubtitle(proj),
           }))}
-          showCheck
         />
       )
     }
@@ -1727,51 +1547,20 @@ export default function ExecuteForm({
       if (!forcePollActive) return null
 
       return (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '12px',
-            alignItems: 'stretch',
-            border: '1px solid var(--color-primary-darkest)',
-            padding: '12px',
-            background: 'rgba(0,0,0,0.2)',
-          }}
-        >
+        <div className="col gap-3 line p-3 well">
           {/* Toggle between Yes/No and Custom Options with labels on both sides */}
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-              justifyContent: 'flex-start',
-            }}
-          >
+          <div className="flex items-center gap-3">
             <span
-              style={{
-                color: 'var(--color-primary-lighter)',
-                fontFamily: 'var(--font-family-base)',
-                fontSize: 'var(--font-size-base)',
-                userSelect: 'none',
-                opacity: !useCustomPollOptions ? 1 : 0.5,
-                transition: 'opacity 0.2s ease',
-              }}
+              className="text no-select" style={{ opacity: !useCustomPollOptions ? 1 : 0.5, transition: 'opacity 0.2s ease' }}
             >
               Yes / No
             </span>
-            <NeonSwitch
+            <Switch
               checked={useCustomPollOptions}
               onChange={setUseCustomPollOptions}
             />
             <span
-              style={{
-                color: 'var(--color-primary-lighter)',
-                fontFamily: 'var(--font-family-base)',
-                fontSize: 'var(--font-size-base)',
-                userSelect: 'none',
-                opacity: useCustomPollOptions ? 1 : 0.5,
-                transition: 'opacity 0.2s ease',
-              }}
+              className="text no-select" style={{ opacity: useCustomPollOptions ? 1 : 0.5, transition: 'opacity 0.2s ease' }}
             >
               Custom
             </span>
@@ -1779,29 +1568,11 @@ export default function ExecuteForm({
 
           {useCustomPollOptions && (
             <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '8px',
-                paddingTop: '8px',
-                borderTop: '1px solid var(--color-primary-darkest)',
-              }}
+              className="col gap-2 line-top" style={{ paddingTop: '8px' }}
             >
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '8px',
-                }}
-              >
+              <div className="flex wrap gap-2">
                 {optionsList.length === 0 ? (
-                  <span
-                    style={{
-                      color: 'var(--color-primary-lighter)',
-                      opacity: 0.8,
-                      fontSize: 'var(--font-size-base)',
-                    }}
-                  >
+                  <span className="dim">
                     No options yet. Add at least 2.
                   </span>
                 ) : (
@@ -1810,17 +1581,9 @@ export default function ExecuteForm({
                       editingOptionIndex === idx ? (
                         <div
                         key={`opt-edit-${idx}`}
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '6px',
-                          background: 'rgba(0,0,0,0.4)',
-                          border: '1px solid var(--color-primary-darkest)',
-                          padding: '8px',
-                          width: '100%',
-                        }}
+                        className="col gap-1 well line p-2 w-full"
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <div className="flex items-center gap-1">
                           <input
                             ref={(el) => {
                               if (idx === editingOptionIndex) editingInputRef.current = el
@@ -1835,39 +1598,19 @@ export default function ExecuteForm({
                               }
                             }}
                             placeholder="Option text"
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              borderBottom: '1px solid var(--color-primary-darkest)',
-                              color: 'var(--color-primary-lighter)',
-                              padding: '4px 6px',
-                              flex: 1,
-                              minWidth: '120px',
-                            }}
+                            className="input grow" style={{ minWidth: '120px' }}
                           />
-                          <button
+                          <IconButton
+                            small
+                            variant="quiet"
                             onClick={confirmEditOption}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: 'var(--color-primary)',
-                              cursor: 'pointer',
-                            }}
-                            title="Confirm option"
-                          >
-                            <FontAwesomeIcon icon={faCheck} style={{fontSize:'0.9rem'}}  />
-                          </button>
+                            title="Confirm option">OK</IconButton>
                           <button
                             onClick={() => removeOption(idx)}
-                            style={{
-                              background: 'transparent',
-                              border: 'none',
-                              color: 'var(--color-primary-lighter)',
-                              cursor: 'pointer',
-                            }}
+                            className="text pointer"
                             title="Delete option"
                           >
-                            <FontAwesomeIcon icon={faTimes} style={{fontSize:'0.9rem'}} />
+                            <FontAwesomeIcon icon={faTimes} />
                           </button>
                         </div>
                         <input
@@ -1881,29 +1624,13 @@ export default function ExecuteForm({
                             }
                           }}
                           placeholder="URL (optional)"
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            borderBottom: '1px solid var(--color-primary-darkest)',
-                            color: 'var(--color-primary-lighter)',
-                            padding: '4px 6px',
-                            fontSize: 'var(--font-size-small)',
-                            opacity: 0.8,
-                          }}
+                          className="input"
                         />
                       </div>
                     ) : (
                       <div
                         key={`opt-${idx}`}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          background: 'rgba(0,0,0,0.35)',
-                          border: '1px solid var(--color-primary-darkest)',
-                          padding: '6px 8px',
-                          cursor: 'pointer',
-                        }}
+                        className="flex items-center gap-1 well line pointer" style={{ padding: '6px 8px' }}
                         onClick={() => {
                           setEditingOptionIndex(idx)
                           setEditingText(opt.text)
@@ -1911,10 +1638,10 @@ export default function ExecuteForm({
                         }}
                         title="Click to edit"
                       >
-                        <span style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                        <span className="col gap-1">
                           <span>{opt.text}</span>
                           {opt.url && (
-                            <span style={{ fontSize: 'var(--font-size-small)', opacity: 0.6 }}>
+                            <span className="small dim">
                               {opt.url}
                             </span>
                           )}
@@ -1924,39 +1651,21 @@ export default function ExecuteForm({
                             e.stopPropagation()
                             removeOption(idx)
                           }}
-                          style={{
-                            background: 'transparent',
-                            border: 'none',
-                            color: 'var(--color-primary-lighter)',
-                            cursor: 'pointer',
-                            marginLeft: 'auto',
-                          }}
+                          className="text pointer ml-auto"
                           title="Delete option"
                         >
-                          <FontAwesomeIcon icon={faTimes} style={{fontSize:'0.9rem'}} />
+                          <FontAwesomeIcon icon={faTimes} />
                         </button>
                       </div>
                     )
                     )}
                     {optionsList.length === 1 && !hasDuplicates && (
-                      <span
-                        style={{
-                          color: 'var(--color-primary-lighter)',
-                          opacity: 0.8,
-                          fontSize: 'var(--font-size-base)',
-                        }}
-                      >
+                      <span className="dim">
                         Add at least 1 more.
                       </span>
                     )}
                     {hasDuplicates && (
-                      <span
-                        style={{
-                          color: 'var(--color-warning)',
-                          opacity: 0.9,
-                          fontSize: 'var(--font-size-base)',
-                        }}
-                      >
+                      <span className="warn">
                         Options must be unique.
                       </span>
                     )}
@@ -1965,17 +1674,8 @@ export default function ExecuteForm({
               </div>
 
               {showNewOptionInput ? (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                    background: 'rgba(0,0,0,0.4)',
-                    border: '1px solid var(--color-primary-darkest)',
-                    padding: '8px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <div className="col gap-1 well line p-2">
+                  <div className="flex items-center gap-2">
                     <input
                       ref={newOptionInputRef}
                       type="text"
@@ -1988,28 +1688,13 @@ export default function ExecuteForm({
                         }
                       }}
                       placeholder="Option text"
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        borderBottom: '1px solid var(--color-primary-darkest)',
-                        color: 'var(--color-primary-lighter)',
-                        padding: '4px 6px',
-                        flex: 1,
-                        minWidth: '120px',
-                      }}
+                      className="input grow" style={{ minWidth: '120px' }}
                     />
-                    <button
+                    <IconButton
+                      small
+                      variant="quiet"
                       onClick={confirmNewOption}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary)',
-                        cursor: 'pointer',
-                      }}
-                      title="Add option"
-                    >
-                      <FontAwesomeIcon icon={faCheck} style={{fontSize:'0.9rem'}} />
-                    </button>
+                      title="Add option">OK</IconButton>
                   </div>
                   <input
                     type="text"
@@ -2022,34 +1707,14 @@ export default function ExecuteForm({
                       }
                     }}
                     placeholder="URL (optional)"
-                    style={{
-                      background: 'transparent',
-                      border: 'none',
-                      borderBottom: '1px solid var(--color-primary-darkest)',
-                      color: 'var(--color-primary-lighter)',
-                      padding: '4px 6px',
-                      fontSize: 'var(--font-size-small)',
-                      opacity: 0.8,
-                    }}
+                    className="input"
                   />
                 </div>
               ) : (
-                <button
-                  onClick={() => setShowNewOptionInput(true)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    background: 'transparent',
-                    border: '1px solid var(--color-primary-darkest)',
-                    color: 'var(--color-primary)',
-                    padding: '6px 10px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <FontAwesomeIcon icon={faPlusCircle} style={{fontSize:'0.9rem'}} />
+                <Button small onClick={() => setShowNewOptionInput(true)}>
+                  <FontAwesomeIcon icon={faPlusCircle} />
                   <span>Add option</span>
-                </button>
+                </Button>
               )}
             </div>
           )}
@@ -2128,11 +1793,7 @@ export default function ExecuteForm({
         if (staticVal !== undefined) {
           return (
             <span
-              style={{
-                ...baseInputStyle,
-                minWidth: '140px',
-                border: '1px dashed var(--color-primary-darkest)',
-              }}
+              style={{ minWidth: '140px', border: '1px dashed var(--line)' }}
             >
               {staticVal}
             </span>
@@ -2142,7 +1803,7 @@ export default function ExecuteForm({
         if (type === 'bool') {
           const checked = String(currentValue).toLowerCase() === 'true'
           return (
-            <NeonSwitch
+            <Switch
               name=""
               checked={checked}
               onChange={(val) => setValue(val ? 'true' : 'false')}
@@ -2158,7 +1819,7 @@ export default function ExecuteForm({
               onChange={(e) => setValue(normalizeAccount(e.target.value))}
               onBlur={(e) => setValue(normalizeAccount(e.target.value))}
               placeholder="hive:user"
-              style={{ ...baseInputStyle, minWidth: '140px' }}
+              style={{ minWidth: '140px' }}
             />
           )
         }
@@ -2181,7 +1842,7 @@ export default function ExecuteForm({
               onChange={handleChange}
               onBlur={handleBlur}
               placeholder="0"
-              style={{ ...baseInputStyle, minWidth: '140px' }}
+              style={{ minWidth: '140px' }}
             />
           )
         }
@@ -2204,7 +1865,7 @@ export default function ExecuteForm({
               onChange={handleChange}
               onBlur={handleBlur}
               placeholder="0.0"
-              style={{ ...baseInputStyle, minWidth: '140px' }}
+              style={{ minWidth: '140px' }}
             />
           )
         }
@@ -2215,7 +1876,7 @@ export default function ExecuteForm({
             value={currentValue}
             onChange={(e) => setValue(e.target.value)}
             placeholder="value"
-            style={{ ...baseInputStyle, minWidth: '140px' }}
+            style={{ minWidth: '140px' }}
           />
         )
       }
@@ -2281,38 +1942,11 @@ export default function ExecuteForm({
         }
       }
 
-      const baseInputStyle = {
-        background: 'transparent',
-        border: '1px solid var(--color-primary-darkest)',
-       
-        color: 'var(--color-primary-lighter)',
-        padding: '6px 8px',
-      }
-
       return (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            alignItems: 'flex-start',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-            }}
-          >
+        <div className="col gap-2 items-start">
+          <div className="col gap-2">
             {metaList.length === 0 ? (
-              <span
-                style={{
-                  color: 'var(--color-primary-lighter)',
-                  opacity: 0.8,
-                  fontSize: 'var(--font-size-base)',
-                }}
-              >
+              <span className="dim">
                 No meta entries yet.
               </span>
             ) : (
@@ -2320,15 +1954,10 @@ export default function ExecuteForm({
                 editingMetaIndex === idx ? (
                   <div
                     key={`meta-edit-${idx}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      flexWrap: 'wrap',
-                    }}
+                    className="flex items-center gap-2 wrap"
                   >
                     {availableOptionsForEdit.length ? (
-                      <NeonListDropdown
+                      <Dropdown
                         value={editingMetaKey}
                         onChange={(val) => setEditingMetaKey(val)}
                         placeholder="Select meta key"
@@ -2345,7 +1974,7 @@ export default function ExecuteForm({
                         value={editingMetaKey}
                         onChange={(e) => setEditingMetaKey(e.target.value)}
                         placeholder="key"
-                        style={{ ...baseInputStyle, minWidth: '140px' }}
+                        style={{ minWidth: '140px' }}
                       />
                     )}
                     {renderMetaValueInput(
@@ -2355,47 +1984,27 @@ export default function ExecuteForm({
                     )}
                     <button
                       onClick={confirmEditMeta}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color:
+                      className="pointer" style={{ color:
                           editingMetaKey &&
                           (metaStaticValueForKey(editingMetaKey) !== undefined || editingMetaValue)
-                            ? 'var(--color-primary)'
-                            : 'gray',
-                        cursor: 'pointer',
-                      }}
+                            ? 'var(--accent)'
+                            : 'var(--dim)' }}
                       title="Confirm meta"
                     >
-                      <FontAwesomeIcon icon={faCheck} style={{fontSize:'0.9rem'}} />
+                      <FontAwesomeIcon icon={faCheck} />
                     </button>
                     <button
                       onClick={() => removeMeta(idx)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary-lighter)',
-                        cursor: 'pointer',
-                      }}
+                      className="text pointer"
                       title="Delete meta"
                     >
-                      <FontAwesomeIcon icon={faTimes} style={{fontSize:'0.9rem'}} />
+                      <FontAwesomeIcon icon={faTimes} />
                     </button>
                   </div>
                 ) : (
                   <div
                     key={`meta-${idx}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '6px 8px',
-                      border: '1px solid var(--color-primary-darkest)',
-                     
-                      background: 'rgba(0,0,0,0.35)',
-                      cursor: 'pointer',
-                      flexWrap: 'wrap',
-                    }}
+                    className="flex items-center gap-2 line well pointer wrap" style={{ padding: '6px 8px' }}
                     onClick={() => {
                       setEditingMetaIndex(idx)
                       setEditingMetaKey(entry.key)
@@ -2403,22 +2012,17 @@ export default function ExecuteForm({
                     }}
                     title="Click to edit"
                   >
-                    <span style={{ color: 'var(--color-primary-lighter)' }}>{entry.key}</span>
-                    <span style={{ color: 'var(--color-primary)' }}>= {entry.value}</span>
+                    <span className="text">{entry.key}</span>
+                    <span className="accent">= {entry.value}</span>
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
                         removeMeta(idx)
                       }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary-lighter)',
-                        cursor: 'pointer',
-                      }}
+                      className="text pointer"
                       title="Delete meta"
                     >
-                      <FontAwesomeIcon icon={faTimes} style={{fontSize:'0.9rem'}} />
+                      <FontAwesomeIcon icon={faTimes} />
                     </button>
                   </div>
                 )
@@ -2426,16 +2030,9 @@ export default function ExecuteForm({
             )}
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="flex items-center gap-2 wrap">
             {availableOptionsForAdd.length ? (
-              <NeonListDropdown
+              <Dropdown
                 value={metaKey}
                 onChange={(val) => setMetaKey(val)}
                 placeholder="Select meta key"
@@ -2448,7 +2045,7 @@ export default function ExecuteForm({
                 title={metaHintForKey(metaKey)}
               />
             ) : metaOptions.length ? (
-              <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.8, fontSize: 'var(--font-size-base)' }}>
+              <span className="dim">
                 All meta options are already added.
               </span>
             ) : (
@@ -2457,37 +2054,19 @@ export default function ExecuteForm({
                 placeholder="key"
                 value={metaKey}
                 onChange={(e) => setMetaKey(e.target.value)}
-                style={{ ...baseInputStyle, minWidth: '140px' }}
+                style={{ minWidth: '140px' }}
               />
             )}
             {metaKey ? renderMetaValueInput(metaKey, metaValue, setMetaValue) : null}
             {metaHintForKey(metaKey) && (
-              <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)', opacity: 0.8, width: '100%' }}>
+              <span className="dim w-full">
                 {metaHintForKey(metaKey)}
               </span>
             )}
-            <button
-              onClick={confirmNewMeta}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                background: 'transparent',
-                border: '1px solid var(--color-primary-darkest)',
-                color:
-                  metaKey &&
-                  (metaStaticValueForKey(metaKey) !== undefined || metaValue)
-                    ? 'var(--color-primary)'
-                    : 'gray',
-                padding: '6px 10px',
-                cursor: 'pointer',
-               
-              }}
-              title="Add meta"
-            >
-              <FontAwesomeIcon icon={faPlusCircle} style={{fontSize:'0.9rem'}} />
+            <Button small onClick={confirmNewMeta} title="Add meta">
+              <FontAwesomeIcon icon={faPlusCircle} />
               <span>Add meta</span>
-            </button>
+            </Button>
           </div>
         </div>
       )
@@ -2535,7 +2114,7 @@ export default function ExecuteForm({
           value: String(idx),
         }))
         return (
-          <NeonListDropdown
+          <Dropdown
             placeholder="Select choice"
             value={String(rawVal)}
             options={options}
@@ -2558,18 +2137,12 @@ export default function ExecuteForm({
             [fieldName]: val ? '1' : '0',
           }))
         return (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '12px',
-            }}
-          >
-            <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+          <div className="flex items-center gap-3">
+            <span className="text">
               No
             </span>
-            <NeonSwitch name="" checked={checked} onChange={setChoice} />
-            <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+            <Switch name="" checked={checked} onChange={setChoice} />
+            <span className="text">
               Yes
             </span>
           </div>
@@ -2594,7 +2167,7 @@ export default function ExecuteForm({
         null
       const labelText = `${p.name}${p.mandatory || p.displayAsMandatory ? ' *' : ''}`
       const switchControl = (
-        <NeonSwitch
+        <Switch
           name=""
           checked={!!params[p.name]}
           onChange={(val) =>
@@ -2603,41 +2176,17 @@ export default function ExecuteForm({
         />
       )
       return (
-        <div style={{ position: 'relative' }}>
-          <span style={{
-            position: 'absolute',
-            top: 0,
-            left: '12px',
-            transform: 'translateY(-50%)',
-            background: 'var(--color-cyber-bg)',
-            color: 'var(--color-primary-lighter)',
-            fontSize: 'var(--font-size-label)',
-            fontWeight: 500,
-            letterSpacing: '0.15em',
-            textTransform: 'uppercase',
-            padding: '2px 8px',
-            zIndex: 1,
-            clipPath: 'polygon(6px 0, calc(100% - 6px) 0, 100% 6px, 100% calc(100% - 6px), calc(100% - 6px) 100%, 6px 100%, 0 calc(100% - 6px), 0 6px)',
-          }}>
-            {labelText}
-          </span>
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '12px',
-            padding: '16px',
-            border: '1px solid var(--color-primary-darkest)',
-            background: 'rgba(0, 0, 0, 0.6)',
-            minHeight: '50px',
-          }}>
+        <div className="field">
+          <span className="field__label">{labelText}</span>
+          <div className="flex items-center gap-3 p-3">
             {falseLabel ? (
-              <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+              <span className="text">
                 {falseLabel}
               </span>
             ) : null}
             {switchControl}
             {trueLabel ? (
-              <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+              <span className="text">
                 {trueLabel}
               </span>
             ) : null}
@@ -2751,46 +2300,27 @@ export default function ExecuteForm({
 
       const amountInputStyle = {
         background: 'transparent',
-        border: '1px solid var(--color-primary-darkest)',
+        border: '1px solid var(--line)',
        
-        color: 'var(--color-primary-lighter)',
+        color: 'var(--text)',
         padding: '6px 8px',
         minWidth: '100px',
       }
 
       const addressInputStyle = {
         background: 'transparent',
-        border: '1px solid var(--color-primary-darkest)',
+        border: '1px solid var(--line)',
        
-        color: 'var(--color-primary-lighter)',
+        color: 'var(--text)',
         padding: '6px 8px',
         minWidth: '200px',
       }
 
       return (
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            alignItems: 'flex-start',
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-            }}
-          >
+        <div className="col gap-2 items-start">
+          <div className="col gap-2">
             {payoutList.length === 0 ? (
-              <span
-                style={{
-                  color: 'var(--color-primary-lighter)',
-                  opacity: 0.8,
-                  fontSize: 'var(--font-size-base)',
-                }}
-              >
+              <span className="dim">
                 No payouts yet.
               </span>
             ) : (
@@ -2798,12 +2328,7 @@ export default function ExecuteForm({
                 editingPayoutIndex === idx ? (
                   <div
                     key={`payout-edit-${idx}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      flexWrap: 'wrap',
-                    }}
+                    className="flex items-center gap-2 wrap"
                   >
                     <input
                       type="text"
@@ -2815,7 +2340,7 @@ export default function ExecuteForm({
                       placeholder="hive:user"
                       style={addressInputStyle}
                     />
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <div className="flex items-center gap-1">
                       <input
                         type="text"
                         inputMode="decimal"
@@ -2830,58 +2355,32 @@ export default function ExecuteForm({
                         onBlur={(e) => setEditingAmount(formatThreeDecimals(e.target.value))}
                         style={amountInputStyle}
                       />
-                      <NeonListDropdown
+                      <Dropdown
                         options={assetOptions}
                         value={editingAsset}
                         onChange={(val) => setEditingAsset(val)}
-                        style={{ flex: '0 0 auto', width: 'auto', minWidth: '100px' }}
-                        buttonStyle={{
-                          height: '32px',
-                          padding: '0 28px 0 8px',
-                          fontSize: 'var(--font-size-small)',
-                        }}
-                        menuOffsetY="4px"
+                        compact
                       />
                     </div>
                     <button
                       onClick={confirmEditPayout}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: isValidAmount(editingAmount) && editingReceiver ? 'var(--color-primary)' : 'gray',
-                        cursor: 'pointer',
-                      }}
+                      className="pointer" style={{ color: isValidAmount(editingAmount) && editingReceiver ? 'var(--accent)' : 'var(--dim)' }}
                       title="Confirm payout"
                     >
-                      <FontAwesomeIcon icon={faCheck} style={{fontSize:'0.9rem'}} />
+                      <FontAwesomeIcon icon={faCheck} />
                     </button>
                     <button
                       onClick={() => removePayout(idx)}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary-lighter)',
-                        cursor: 'pointer',
-                      }}
+                      className="text pointer"
                       title="Delete payout"
                     >
-                      <FontAwesomeIcon icon={faTimes} style={{fontSize:'0.9rem'}} />
+                      <FontAwesomeIcon icon={faTimes} />
                     </button>
                   </div>
                 ) : (
                   <div
                     key={`payout-${idx}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '8px',
-                      padding: '6px 8px',
-                      border: '1px solid var(--color-primary-darkest)',
-                     
-                      background: 'rgba(0,0,0,0.35)',
-                      cursor: 'pointer',
-                      flexWrap: 'wrap',
-                    }}
+                    className="flex items-center gap-2 line well pointer wrap" style={{ padding: '6px 8px' }}
                     onClick={() => {
                       setEditingPayoutIndex(idx)
                       setEditingReceiver(entry.receiver)
@@ -2890,10 +2389,10 @@ export default function ExecuteForm({
                     }}
                     title="Click to edit"
                   >
-                    <span style={{ color: 'var(--color-primary-lighter)' }}>
+                    <span className="text">
                       {entry.receiver}
                     </span>
-                    <span style={{ color: 'var(--color-primary)' }}>
+                    <span className="accent">
                       {entry.amount} {getAssetDisplayLabel(entry.asset || 'HIVE')}
                     </span>
                     <button
@@ -2901,15 +2400,10 @@ export default function ExecuteForm({
                         e.stopPropagation()
                         removePayout(idx)
                       }}
-                      style={{
-                        background: 'transparent',
-                        border: 'none',
-                        color: 'var(--color-primary-lighter)',
-                        cursor: 'pointer',
-                      }}
+                      className="text pointer"
                       title="Delete payout"
                     >
-                      <FontAwesomeIcon icon={faTimes} style={{fontSize:'0.9rem'}} />
+                      <FontAwesomeIcon icon={faTimes} />
                     </button>
                   </div>
                 )
@@ -2917,14 +2411,7 @@ export default function ExecuteForm({
             )}
           </div>
 
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '10px',
-              flexWrap: 'wrap',
-            }}
-          >
+          <div className="flex items-center gap-2 wrap">
             <input
               type="text"
               placeholder="hive:user"
@@ -2933,7 +2420,7 @@ export default function ExecuteForm({
               onBlur={(e) => setPayoutReceiver(normalizeReceiver(e.target.value))}
               style={addressInputStyle}
             />
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <div className="flex items-center gap-1">
               <input
                 type="text"
                 inputMode="decimal"
@@ -2948,37 +2435,17 @@ export default function ExecuteForm({
                 onBlur={(e) => setPayoutAmount(formatThreeDecimals(e.target.value))}
                 style={amountInputStyle}
               />
-              <NeonListDropdown
+              <Dropdown
                 options={assetOptions}
                 value={payoutAsset}
                 onChange={(val) => setPayoutAsset(val)}
-                style={{ flex: '0 0 auto', width: 'auto', minWidth: '100px' }}
-                buttonStyle={{
-                  height: '32px',
-                  padding: '0 28px 0 8px',
-                  fontSize: 'var(--font-size-small)',
-                }}
-                menuOffsetY="4px"
+                compact
               />
             </div>
-            <button
-              onClick={confirmNewPayout}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                background: 'transparent',
-                border: '1px solid var(--color-primary-darkest)',
-                color: isValidAmount(payoutAmount) && payoutReceiver ? 'var(--color-primary)' : 'gray',
-                padding: '6px 10px',
-                cursor: 'pointer',
-               
-              }}
-              title="Add payout"
-            >
-              <FontAwesomeIcon icon={faPlusCircle} style={{fontSize:'0.9rem'}} />
+            <Button small onClick={confirmNewPayout} title="Add payout">
+              <FontAwesomeIcon icon={faPlusCircle} />
               <span>Add payout</span>
-            </button>
+            </Button>
           </div>
         </div>
       )
@@ -3094,34 +2561,17 @@ export default function ExecuteForm({
       }
 
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <div style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+        <div className="col gap-3">
+          <div className="text">
             {labelText}
           </div>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'flex-start',
-              gap: '10px',
-              padding: '12px',
-              background: 'rgba(255, 200, 50, 0.1)',
-              border: '1px solid rgba(255, 200, 50, 0.3)',
-              color: 'rgba(255, 220, 100, 0.9)',
-              fontSize: 'var(--font-size-base)',
-              lineHeight: 1.4,
-            }}
-          >
-            <span style={{ fontSize: '1.1em' }}>⚠</span>
-            <span>
-              Only the proposal creator can execute an ICC when the proposal passes.
-            </span>
-          </div>
+          <Notice tone="warn">⚠ Only the proposal creator can execute an ICC when the proposal passes.</Notice>
           {p.hintText && (
-            <div style={{ fontSize: 'var(--font-size-small)', color: 'var(--color-primary-lighter)', opacity: 0.7, fontStyle: 'italic' }}>
+            <div className="small dim">
               {p.hintText}
             </div>
           )}
-          <FloatingLabelInput
+          <TextField
             label="Contract"
             type="text"
             placeholder="e.g., vsc1abc..."
@@ -3131,7 +2581,7 @@ export default function ExecuteForm({
               updateIccValue(e.target.value, iccAction, iccParams, iccAmounts)
             }}
           />
-          <FloatingLabelInput
+          <TextField
             label="Action / Method"
             type="text"
             placeholder="e.g., swap"
@@ -3141,7 +2591,7 @@ export default function ExecuteForm({
               updateIccValue(iccContract, e.target.value, iccParams, iccAmounts)
             }}
           />
-          <FloatingLabelInput
+          <TextField
             label="Payload"
             type="text"
             placeholder='e.g., {"from":"HIVE","to":"HBD"}'
@@ -3153,45 +2603,22 @@ export default function ExecuteForm({
           />
 
           {/* ICC Amounts Section */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <div style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-            }}>
-              <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+          <div className="col gap-2">
+            <div className="flex between items-center">
+              <span className="text">
                 Amounts (optional)
               </span>
-              <button
-                type="button"
-                onClick={handleAddAmount}
-                style={{
-                  background: 'transparent',
-                  border: '1px solid var(--color-primary-darkest)',
-                  color: 'var(--color-primary)',
-                  padding: '4px 12px',
-                  cursor: 'pointer',
-                  fontSize: 'var(--font-size-small)',
-                  fontFamily: 'var(--font-family-base)',
-                }}
-              >
+              <Button small onClick={handleAddAmount}>
                 + Add Amount
-              </button>
+              </Button>
             </div>
 
             {iccAmounts.map((item, index) => (
               <div
                 key={index}
-                style={{
-                  display: 'flex',
-                  gap: '8px',
-                  alignItems: 'center',
-                  padding: '8px',
-                  background: 'rgba(0, 0, 0, 0.2)',
-                  border: '1px solid var(--color-primary-darkest)',
-                }}
+                className="flex gap-2 items-center p-2 well line"
               >
-                <FloatingLabelInput
+                <TextField
                   label="Amount"
                   type="text"
                   inputMode="decimal"
@@ -3199,9 +2626,9 @@ export default function ExecuteForm({
                   value={item.amount}
                   onChange={(e) => handleAmountChange(index, 'amount', e.target.value)}
                   onBlur={() => handleAmountBlur(index)}
-                  style={{ flex: '1' }}
+                  className="grow"
                 />
-                <NeonListDropdown
+                <Dropdown
                   options={[
                     { value: 'HIVE', label: assetSymbols.HIVE },
                     { value: 'HBD', label: assetSymbols.HBD },
@@ -3209,30 +2636,11 @@ export default function ExecuteForm({
                   ]}
                   value={item.asset}
                   onChange={(val) => handleAmountChange(index, 'asset', val)}
-                  style={{ flex: '0 0 auto', width: 'auto', minWidth: '120px' }}
-                  buttonStyle={{
-                    height: '50px',
-                    padding: '0 32px 0 12px',
-                    fontSize: 'var(--font-size-base)',
-                    fontFamily: 'var(--font-family-base)',
-                  }}
-                  menuOffsetY="4px"
+                  compact
                 />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveAmount(index)}
-                  style={{
-                    background: 'transparent',
-                    border: '1px solid var(--color-primary-darkest)',
-                    color: 'var(--color-primary)',
-                    padding: '8px 12px',
-                    cursor: 'pointer',
-                    fontSize: 'var(--font-size-base)',
-                    fontFamily: 'var(--font-family-base)',
-                  }}
-                >
+                <Button small onClick={() => handleRemoveAmount(index)}>
                   ×
-                </button>
+                </Button>
               </div>
             ))}
           </div>
@@ -3255,33 +2663,25 @@ export default function ExecuteForm({
         const showValue = hasProjectSelected || (current.amount !== undefined && current.amount !== '')
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+          <div className="col gap-1">
+            <div className="text">
               {labelText}
             </div>
             <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '12px',
-                padding: '12px 16px',
-                background: 'rgba(0, 0, 0, 0.4)',
-                border: '1px solid var(--color-primary-darkest)',
-                borderRadius: '4px',
-              }}
+              className="flex items-center gap-3 well line" style={{ padding: '12px 16px' }}
             >
               {showValue ? (
-                <span style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-lg)', fontWeight: 'bold' }}>
+                <span className="text">
                   {parseFloat(displayAmount) === 0 ? 'Free' : `${displayAmount} ${displayAsset}`}
                 </span>
               ) : (
-                <span style={{ color: 'var(--color-primary-lighter)', opacity: 0.5, fontStyle: 'italic' }}>
+                <span className="dim">
                   Select a DAO to see the proposal cost
                 </span>
               )}
             </div>
             {p.hintText && (
-              <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lighter)', opacity: 0.7, fontStyle: 'italic' }}>
+              <div className="dim">
                 {p.hintText}
               </div>
             )}
@@ -3393,8 +2793,8 @@ export default function ExecuteForm({
         }
 
         return (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-            <div style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)' }}>
+          <div className="col gap-3">
+            <div className="text">
               {labelText}
             </div>
             {assets.map(asset => {
@@ -3436,17 +2836,10 @@ export default function ExecuteForm({
               return (
                 <div
                   key={asset}
-                  style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '8px',
-                    padding: '8px',
-                    border: '1px solid var(--color-primary-darkest)',
-                    background: 'rgba(0, 255, 255, 0.03)',
-                  }}
+                  className="col gap-2 p-2 line raise-soft"
                 >
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <FloatingLabelInput
+                  <div className="flex gap-2 items-center">
+                    <TextField
                       type="text"
                       inputMode="decimal"
                       placeholder="Amount"
@@ -3454,39 +2847,31 @@ export default function ExecuteForm({
                       value={currentAmount}
                       onChange={onAmountChange}
                       onBlur={onAmountBlur}
-                      style={{
-                        flex: 1,
-                        borderColor: (exceeds || belowMinimum) ? 'red' : 'var(--color-primary-darkest)',
-                        boxShadow: (exceeds || belowMinimum) ? '0 0 8px red' : 'none',
-                      }}
+                      className="grow" style={{ borderColor: (exceeds || belowMinimum) ? 'var(--err)' : 'var(--line)', boxShadow: (exceeds || belowMinimum) ? '0 0 8px var(--err)' : 'none' }}
                     />
                     <div
-                      style={{
-                        minWidth: '60px',
-                        color: 'var(--color-primary-lighter)',
-                        fontSize: 'var(--font-size-base)',
-                      }}
+                      className="text" style={{ minWidth: '60px' }}
                     >
                       {asset.toUpperCase()}
                     </div>
                   </div>
                   {exceeds && (
-                    <div style={{ color: 'red', fontSize: 'var(--font-size-base)' }}>
+                    <div className="err">
                       Insufficient balance
                     </div>
                   )}
                   {!exceeds && belowMinimum && (
-                    <div style={{ color: 'var(--color-warning)', fontSize: 'var(--font-size-base)' }}>
+                    <div className="warn">
                       ⚠ Minimum required: {minRequired.toFixed(3)} {asset.toUpperCase()} (sum of fixed amounts)
                     </div>
                   )}
                   {!exceeds && !belowMinimum && percentageInvalid && (
-                    <div style={{ color: 'var(--color-warning)', fontSize: 'var(--font-size-base)' }}>
+                    <div className="warn">
                       ⚠ Total percentage is {percentageTotal.toFixed(1)}% (should be 100%)
                     </div>
                   )}
                   {!exceeds && !belowMinimum && !percentageInvalid && available > 0 && (
-                    <div style={{ color: 'var(--color-primary-lighter)', fontSize: 'var(--font-size-base)', opacity: 0.7 }}>
+                    <div className="dim">
                       Available: {available.toFixed(3)}
                     </div>
                   )}
@@ -3518,7 +2903,7 @@ export default function ExecuteForm({
           : 'HIVE'
 
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div className="col gap-1">
           <AssetAmountInput
             label={labelText}
             amount={current.amount}
@@ -3539,35 +2924,17 @@ export default function ExecuteForm({
             hideAssetDropdown={isJoinLottery}
           />
           {isJoinLottery && (
-            <div
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                color: 'var(--color-primary-lighter)',
-                fontSize: 'var(--font-size-base)',
-              }}
-            >
+            <div className="flex items-center gap-1 text">
               <GamblingInfoIcon size={16} context="lottery" />
               <span>Lottery tickets are paid in HIVE only</span>
             </div>
           )}
           {isJoinLottery && selectedLotteryTicket?.ticketPrice && (
             <>
-              <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lighter)' }}>
+              <div className="text">
                 Tickets: {ticketEstimateLabel ?? '—'} for {selectedLotteryTicket.ticketPrice} {ticketAsset} each
               </div>
-              <div style={{
-                fontSize: 'var(--font-size-base)',
-                color: 'var(--color-primary-lighter)',
-                opacity: 0.8,
-                fontStyle: 'italic',
-                marginTop: '4px',
-                padding: '8px',
-                background: 'rgba(0, 255, 255, 0.05)',
-                border: '1px solid rgba(0, 255, 255, 0.2)',
-                borderRadius: '4px'
-              }}>
+              <div className="dim mt-1 p-2 raise-soft line">
                 Buying multiple tickets increases your chance of winning. You will not be able to win multiple prizes by buying multiple tickets.
               </div>
             </>
@@ -3587,13 +2954,12 @@ export default function ExecuteForm({
       }
 
       return (
-        <FloatingLabelInput
+        <TextField
           label={labelText}
           type="text"
           placeholder="hive:username"
           value={value}
           onChange={handleChange}
-          style={{ marginTop: '4px' }}
         />
       )
     }
@@ -3621,7 +2987,7 @@ export default function ExecuteForm({
         }
       }
       return (
-        <FloatingLabelInput
+        <TextField
           label={labelText}
           type="text"
           inputMode="numeric"
@@ -3631,7 +2997,6 @@ export default function ExecuteForm({
           onBlur={handleBlur}
           min={p.min}
           max={p.max}
-          style={{ marginTop: '4px' }}
         />
       )
     }
@@ -3648,23 +3013,19 @@ export default function ExecuteForm({
       }
       const valid = value === '' || isValidUrl(value)
       return (
-        <FloatingLabelInput
+        <TextField
           label={labelText}
           type="text"
           placeholder="https://example.com"
           value={value}
           onChange={(e) => setParams((prev) => ({ ...prev, [p.name]: e.target.value }))}
-          style={{
-            marginTop: '4px',
-            borderColor: valid ? undefined : 'red',
-            boxShadow: valid ? 'none' : '0 0 8px red',
-          }}
+          style={{ borderColor: valid ? undefined : 'var(--err)', boxShadow: valid ? 'none' : '0 0 8px var(--err)' }}
         />
       )
     }
 
     return (
-      <FloatingLabelInput
+      <TextField
         label={labelText}
         type={p.name === 'Winner Count' ? 'text' : (p.type === 'number' ? 'number' : 'text')}
         value={params[p.name] ?? ''}
@@ -3696,7 +3057,6 @@ export default function ExecuteForm({
         min={p.min}
         max={p.max}
         step={p.name === 'Winner Count' ? '1' : (p.min !== undefined || p.max !== undefined ? '0.1' : undefined)}
-        style={{ marginTop: '4px' }}
       />
     )
   }
@@ -3811,25 +3171,24 @@ export default function ExecuteForm({
       alignItems: 'center',
       gap: '8px',
       padding: '8px 12px',
-      background: 'rgba(0, 0, 0, 0.3)',
-      border: '1px solid var(--color-primary-darkest)',
+      background: 'var(--well)',
+      border: '1px solid var(--line)',
       cursor: 'pointer',
     }
 
     const labelStyle = {
-      color: 'var(--color-primary-lighter)',
-      fontSize: 'var(--font-size-base)',
+      color: 'var(--text)',
       userSelect: 'none',
     }
 
     return (
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '12px' }}>
+      <div className="flex wrap gap-2 mb-3">
         <label style={checkboxStyle}>
           <input
             type="checkbox"
             checked={actionsShowPayouts}
             onChange={(e) => setActionsShowPayouts(e.target.checked)}
-            style={{ accentColor: 'var(--color-primary)' }}
+            style={{ accentColor: 'var(--accent)' }}
           />
           <span style={labelStyle}>Treasury Payouts</span>
         </label>
@@ -3838,7 +3197,7 @@ export default function ExecuteForm({
             type="checkbox"
             checked={actionsShowICC}
             onChange={(e) => setActionsShowICC(e.target.checked)}
-            style={{ accentColor: 'var(--color-primary)' }}
+            style={{ accentColor: 'var(--accent)' }}
           />
           <span style={labelStyle}>Inter-Contract Call</span>
         </label>
@@ -3847,7 +3206,7 @@ export default function ExecuteForm({
             type="checkbox"
             checked={actionsShowMetadata}
             onChange={(e) => setActionsShowMetadata(e.target.checked)}
-            style={{ accentColor: 'var(--color-primary)' }}
+            style={{ accentColor: 'var(--accent)' }}
           />
           <span style={labelStyle}>Meta Actions</span>
         </label>
@@ -3907,25 +3266,10 @@ export default function ExecuteForm({
   // Wizard mode rendering
   if (wizardEnabled) {
     return (
-      <div
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          height: '100%',
-          overflow: 'hidden',
-          minHeight: 0,
-        }}
-      >
+      <div className="col h-full clip min-h-0">
         <div
-          className="neon-scroll"
-          style={{
-            flex: 1,
-            minHeight: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            paddingRight: '6px',
-          }}
+          className="grow min-h-0 col gap-2 scroll"
+          style={{ paddingRight: '6px' }}
         >
           <WizardContainer
             steps={dynamicWizardSteps}
@@ -3937,7 +3281,6 @@ export default function ExecuteForm({
             validateField={validatePollField}
             validateStep={validateActionsStep}
             renderStepHeader={renderStepHeader}
-            isMobile={isMobile}
             isSubmitting={pending}
             submitLabel={fn?.friendlyName?.includes('Create') ? 'Create' : 'Submit'}
           />
@@ -3948,32 +3291,14 @@ export default function ExecuteForm({
 
   return (
     <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        height: '100%',
-        overflow: 'hidden',
-        minHeight: 0,
-        overflowY: isMobile ? 'auto' : 'visible',
-      }}
+      className="col h-full clip min-h-0" style={{ overflowY: isMobile ? 'auto' : 'visible' }}
     >
       <div
-        className="neon-scroll"
-        style={{
-          flex: 1,
-          minHeight: 0,
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '10px',
-          paddingRight: '6px',
-        }}
+        className="grow min-h-0 col gap-2 scroll"
+        style={{ paddingRight: '6px' }}
       >
         <table
-          style={{
-            borderSpacing: '10px 2px',
-            borderCollapse: 'separate',
-            marginBottom: '10px',
-          }}
+          className="mb-2" style={{ borderSpacing: '10px 2px', borderCollapse: 'separate' }}
         >
           <tbody>
             <tr>
@@ -3996,18 +3321,18 @@ export default function ExecuteForm({
             {mandatoryParams.map(renderParamRow)}
 
             {optionalParams.length ? (
-              <CyberContainer title="Optional settings" defaultCollapsed maxContentHeight="40vh">
-                <div style={{ display: 'flex', flexDirection: 'column'}}>
-                  <div style={{ marginTop: '20px' }}>
+              <Collapsible title="Optional settings" defaultCollapsed maxContentHeight="40vh">
+                <div className="col">
+                  <div className="mt-4">
                   {optionalParams.map(renderParamRow)}
                   </div>
                 </div>
-              </CyberContainer>
+              </Collapsible>
             ) : null}
 
-            <div style={{ marginTop: '12px', maxWidth: '180px', display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
-              <div style={{ flex: 1 }}>
-                <FloatingLabelInput
+            <div className="mt-3 flex gap-2 items-start" style={{ maxWidth: '180px' }}>
+              <div className="grow">
+                <TextField
                   label="Max RC"
                   type="text"
                   inputMode="decimal"
@@ -4030,20 +3355,14 @@ export default function ExecuteForm({
         {/* Validation errors */}
         {describeMissing && !allMandatoryFilled && (
           <div
-            style={{
-              marginTop: '16px',
-              padding: '12px',
-              border: '1px solid var(--color-warning)',
-              background: 'rgba(255, 165, 0, 0.1)',
-              borderRadius: '4px',
-            }}
+            className="mt-3 p-3" style={{ border: '1px solid var(--warn)', background: 'var(--warn-soft)' }}
           >
-            <div style={{ color: 'var(--color-warning)', fontWeight: 'bold', marginBottom: '8px' }}>
+            <div className="warn mb-2">
               ⚠ Please fix the following issues:
             </div>
-            <ul style={{ margin: '0', paddingLeft: '20px', color: 'var(--color-primary-lighter)' }}>
+            <ul className="m-0 text" style={{ paddingLeft: '20px' }}>
               {describeMissing().map((issue, idx) => (
-                <li key={idx} style={{ marginBottom: '4px' }}>{issue}</li>
+                <li key={idx} className="mb-1">{issue}</li>
               ))}
             </ul>
           </div>

@@ -1,7 +1,7 @@
 import { useState, useMemo, useEffect } from 'preact/hooks'
-import FloatingLabelInput from './FloatingLabelInput.jsx'
-import FormField from './FormField.jsx'
-import NeonSwitch from './NeonSwitch.jsx'
+import TextField from '../ui/TextField.jsx'
+import FormField from '../ui/FormField.jsx'
+import Switch from '../ui/Switch.jsx'
 
 /**
  * Toggleable NFT properties input: "General" mode (name, description, imageUrl)
@@ -80,11 +80,11 @@ export default function NftPropertiesInput({ value, onChange, label, hintText, m
     <>
       <FormField label={label || 'Properties'} hintText={hintText || 'Toggle between simple fields and raw JSON.'}>
         {() => (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ color: 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Properties:</span>
-            <span style={{ color: !customJson ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>General</span>
-            <NeonSwitch checked={customJson} onChange={handleModeSwitch} />
-            <span style={{ color: customJson ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Custom JSON</span>
+          <div className="flex items-center gap-2">
+            <span className="dim no-select">Properties:</span>
+            <span className="no-select" style={{ color: !customJson ? 'var(--accent)' : 'var(--dim)' }}>General</span>
+            <Switch checked={customJson} onChange={handleModeSwitch} />
+            <span className="no-select" style={{ color: customJson ? 'var(--accent)' : 'var(--dim)' }}>Custom JSON</span>
           </div>
         )}
       </FormField>
@@ -93,48 +93,35 @@ export default function NftPropertiesInput({ value, onChange, label, hintText, m
         <>
           <FormField label="Name" hintText="Display name for the NFT.">
             {({ labelText }) => (
-              <FloatingLabelInput label={labelText} type="text" value={name} onChange={(e) => setName(e.target.value)} style={{ width: '100%' }} />
+              <TextField label={labelText} type="text" value={name} onChange={(e) => setName(e.target.value)} />
             )}
           </FormField>
           <FormField label="Description" hintText="A short description of the NFT.">
             {({ labelText }) => (
-              <FloatingLabelInput label={labelText} type="text" value={description} onChange={(e) => setDescription(e.target.value)} style={{ width: '100%' }} />
+              <TextField label={labelText} type="text" value={description} onChange={(e) => setDescription(e.target.value)} />
             )}
           </FormField>
           <FormField label="Image URL" hintText="URL of the NFT image.">
             {({ labelText }) => (
-              <FloatingLabelInput label={labelText} type="text" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" style={{ width: '100%' }} />
+              <TextField label={labelText} type="text" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} placeholder="https://…" />
             )}
           </FormField>
         </>
       ) : (
         <FormField label={label || 'Properties (JSON)'} mandatory={mandatory} hintText={hintText}>
           {({ labelText }) => (
-            <div style={{ position: 'relative' }}>
-              <div className="floating-label-input" style={{ borderColor: showError ? '#ff4444' : undefined }}>
-                <label className="floating-label-input__label">{labelText}</label>
-                <textarea
-                  value={value}
-                  onChange={(e) => onChange(e.target.value)}
-                  spellcheck={false}
-                  rows={Math.max(3, (value || '').split('\n').length)}
-                  className="floating-label-input__field"
-                  style={{
-                    width: '100%',
-                    background: '#000',
-                    color: 'var(--color-primary)',
-                    fontFamily: 'monospace',
-                    fontSize: 'var(--font-size-label)',
-                    padding: '0.5rem',
-                    resize: 'vertical',
-                    border: 'none',
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
+            <div className="relative">
+              <TextField
+                multiline
+                label={labelText}
+                invalid={Boolean(showError)}
+                spellcheck={false}
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                rows={Math.max(3, (value || '').split('\n').length)}
+              />
               {showError && (
-                <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>
+                <div className="err mt-1">
                   Invalid JSON: {jsonError}
                 </div>
               )}

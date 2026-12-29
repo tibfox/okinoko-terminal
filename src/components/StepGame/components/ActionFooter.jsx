@@ -1,10 +1,5 @@
-import { useState } from 'preact/hooks'
-import NeonButton from '../../buttons/NeonButton.jsx'
-import SparkleButton from '../../buttons/SparkleButton.jsx'
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faChevronLeft, faChevronRight } from '@fortawesome/free-solid-svg-icons'
-
-
+import ActionBar from '../../ui/ActionBar.jsx'
+import Button from '../../ui/Button.jsx'
 
 export default function ActionFooter({
   displayMode,
@@ -16,109 +11,31 @@ export default function ActionFooter({
   onBackToMode,
   onBackToGameList,
   showGameListButton = false,
-  hideSendButton = false,
   isSinglePlayerContract = false,
   yugiView,
   onBackToLeaderboard,
 }) {
-  const renderActionButton = () => {
-    if (!displayMode || hideSendButton) {
-      return <span />
-    }
+  const back = (() => {
+    if (isSinglePlayerContract && yugiView === 'game') return { label: 'Leaderboard', run: onBackToLeaderboard }
+    if (showGameListButton && onBackToGameList) return { label: 'Game List', run: onBackToGameList }
+    return { label: 'Game Mode', run: onBackToMode }
+  })()
 
-    if (displayMode === 'g_create') {
-      return (
-        <div className="next-button-glitter-wrapper">
-          <NeonButton onClick={onCreate} disabled={!isSendEnabled} style={{ position: 'relative', overflow: 'hidden' }}>
-            <SparkleButton>
-              {pending ? (
-                'Creating...'
-              ) : (
-                <>
-                  Create Game
-                  <FontAwesomeIcon icon={faChevronRight} style={{ fontSize:'0.9rem',marginLeft: '10px' }} />
-                </>
-              )}
-            </SparkleButton>
-          </NeonButton>
-        </div>
-      )
-    }
-
-    if (displayMode === 'g_join') {
-      return (
-        <div className="next-button-glitter-wrapper">
-          <NeonButton onClick={onJoin} disabled={!isSendEnabled} style={{ position: 'relative', overflow: 'hidden' }}>
-            <SparkleButton>
-              {pending ? (
-                'Joining...'
-              ) : (
-                <>
-                  Join Game
-                  <FontAwesomeIcon icon={faChevronRight} style={{ fontSize:'0.9rem',marginLeft: '10px' }} />
-                </>
-              )}
-            </SparkleButton>
-          </NeonButton>
-        </div>
-      )
-    }
-
-    return (
-      <div className="next-button-glitter-wrapper">
-        <NeonButton onClick={onMove} disabled={!isSendEnabled}
-        style={{ position: 'relative', overflow: 'hidden' }}>
-          <SparkleButton>
-            {pending ? (
-              'Sending…'
-            ) : (
-              <>
-                Send Move
-                <FontAwesomeIcon icon={faChevronRight} style={{ fontSize:'0.9rem',marginLeft: '10px' }} />
-              </>
-            )}
-          </SparkleButton>
-        </NeonButton>
-      </div>
-    )
-  }
-
-  // Determine back button behavior based on context
-  const isYugiInGame = isSinglePlayerContract && yugiView === 'game'
-  const useGameListAction = Boolean(showGameListButton && onBackToGameList)
-
-  let backButtonLabel
-  let backButtonHandler
-
-  if (isYugiInGame) {
-    backButtonLabel = 'Leaderboard'
-    backButtonHandler = onBackToLeaderboard
-  } else if (useGameListAction) {
-    backButtonLabel = 'Game List'
-    backButtonHandler = onBackToGameList
-  } else {
-    backButtonLabel = 'Game Mode'
-    backButtonHandler = onBackToMode
-  }
+  const action = (() => {
+    if (!displayMode || isSinglePlayerContract) return null
+    if (displayMode === 'g_create') return { label: 'Create Game', busy: 'Creating...', run: onCreate }
+    if (displayMode === 'g_join') return { label: 'Join Game', busy: 'Joining...', run: onJoin }
+    return { label: 'Send Move', busy: 'Sending...', run: onMove }
+  })()
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        marginTop: '10px',
-        gap: '12px',
-        justifyContent: 'space-between',
-        width: '100%',
-        alignItems: 'center',
-      }}
-    >
-      <NeonButton onClick={backButtonHandler}>
-        <FontAwesomeIcon icon={faChevronLeft} style={{ fontSize:'0.9rem',marginRight: '10px' }} />
-        {backButtonLabel}
-      </NeonButton>
-      <div style={{ flex: 1, display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-        {renderActionButton()}
-      </div>
-    </div>
+    <ActionBar>
+      <Button onClick={back.run}>&lt; {back.label}</Button>
+      {action && (
+        <Button variant="primary" onClick={action.run} disabled={!isSendEnabled}>
+          {pending ? action.busy : `${action.label} >`}
+        </Button>
+      )}
+    </ActionBar>
   )
 }

@@ -2,24 +2,11 @@ import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faTrash, faPlus } from '@fortawesome/free-solid-svg-icons'
-import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
-import FormField from '../common/FormField.jsx'
+import TextField from '../ui/TextField.jsx'
+import FormField from '../ui/FormField.jsx'
 import useTrackedContract from '../../lib/useTrackedContract.js'
-
-function formatTokenBalance(balance, decimals) {
-  if (!balance) return '0'
-  if (!decimals) return String(Number(balance))
-  const fixed = (balance / (10 ** decimals)).toFixed(decimals)
-  return fixed.replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
-}
-
-const normalizeReceiver = (val) => {
-  let next = val.replace(/@/g, '')
-  if (!next.startsWith('hive:') && next.trim() !== '') {
-    next = 'hive:' + next.replace(/^hive:/, '').replace(/^:+/, '')
-  }
-  return next
-}
+import { formatTokenBalance, normalizeReceiver } from '../../lib/tokenFormat.js'
+import Button from '../ui/Button.jsx'
 
 export default function TokenDistributePopup({ onClose, onSuccess, aioha, contractId, tokenInfo }) {
   const { callContract } = useTrackedContract(aioha)
@@ -115,42 +102,36 @@ export default function TokenDistributePopup({ onClose, onSuccess, aioha, contra
   const remaining = maxBalance - (totalRaw || 0)
 
   return (
-    <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '60vh', overflowY: 'auto' }}>
-      <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', marginBottom: '0.25rem' }}>
+    <div className="form">
+      <div className="dim mb-1">
         {tokenInfo?.name || 'Token'} ({tokenInfo?.symbol || '???'}) — Balance: {maxDisplay}
       </div>
 
       {entries.map((e, idx) => (
-        <div key={idx} style={{
-          display: 'flex', gap: '0.4rem', alignItems: 'flex-end',
-          padding: '0.4rem 0.5rem',
-          border: '1px solid var(--color-primary-darkest)',
-        }}>
+        <div key={idx} className="flex gap-2 items-end line" style={{ padding: '0.4rem 0.5rem' }}>
           <div style={{ flex: 3 }}>
             <FormField label={`Recipient ${idx + 1}`} mandatory>
               {({ labelText }) => (
-                <FloatingLabelInput
+                <TextField
                   label={labelText}
                   type="text"
                   value={e.to}
                   onChange={(ev) => updateEntry(idx, 'to', ev.target.value)}
                   placeholder="hive:username"
-                  style={{ width: '100%' }}
                 />
               )}
             </FormField>
           </div>
-          <div style={{ flex: 1 }}>
+          <div className="grow">
             <FormField label="Amount" mandatory>
               {({ labelText }) => (
-                <FloatingLabelInput
+                <TextField
                   label={labelText}
                   type="number"
                   min="0"
                   step={smallestUnit}
                   value={e.amount}
                   onChange={(ev) => updateEntry(idx, 'amount', ev.target.value)}
-                  style={{ width: '100%' }}
                 />
               )}
             </FormField>
@@ -159,10 +140,7 @@ export default function TokenDistributePopup({ onClose, onSuccess, aioha, contra
             <button
               type="button"
               onClick={() => removeEntry(idx)}
-              style={{
-                background: 'transparent', border: 'none', color: '#ff4444',
-                cursor: 'pointer', padding: '0.4rem', fontSize: 'var(--font-size-base)',
-              }}
+              className="err pointer p-2"
               title="Remove"
             >
               <FontAwesomeIcon icon={faTrash} />
@@ -174,51 +152,25 @@ export default function TokenDistributePopup({ onClose, onSuccess, aioha, contra
       <button
         type="button"
         onClick={addEntry}
-        style={{
-          background: 'transparent',
-          border: '1px dashed var(--color-primary-darkest)',
-          color: 'var(--color-primary-lighter)',
-          cursor: 'pointer',
-          padding: '0.5rem',
-          fontSize: 'var(--font-size-base)',
-          fontFamily: 'var(--font-family-base)',
-        }}
+        className="text pointer p-2" style={{ border: '1px dashed var(--line)' }}
       >
-        <FontAwesomeIcon icon={faPlus} style={{ marginRight: '0.4rem' }} />
+        <FontAwesomeIcon icon={faPlus} className="mr-2" />
         Add recipient
       </button>
 
-      <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', marginTop: '0.25rem' }}>
+      <div className="dim mt-1">
         Total: {formatTokenBalance(totalRaw || 0, decimals)} / {maxDisplay} ({remaining >= 0 ? `${formatTokenBalance(remaining, decimals)} remaining` : 'exceeds balance'})
       </div>
 
       {(error || validation.error) && (
-        <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', padding: '0.25rem 0' }}>
+        <div className="notice notice--err">
           {error || validation.error}
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={handleSend}
-        disabled={!canSubmit}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          background: canSubmit ? 'var(--color-primary-darkest)' : 'transparent',
-          color: canSubmit ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-          padding: '0.75rem 1rem',
-          cursor: canSubmit ? 'pointer' : 'not-allowed',
-          fontSize: 'var(--font-size-base)',
-          letterSpacing: '0.2em',
-          textTransform: 'uppercase',
-          fontFamily: 'var(--font-family-base)',
-          transition: 'all 0.2s ease',
-          opacity: canSubmit ? 1 : 0.4,
-          marginTop: '0.5rem',
-        }}
-      >
+      <Button variant="primary" block onClick={handleSend} disabled={!canSubmit}>
         {isProcessing ? 'Distributing...' : `Distribute to ${entries.length} recipients`}
-      </button>
+      </Button>
     </div>
   )
 }

@@ -7,8 +7,10 @@ import {
   randomInt,
   KEY_MAPS,
   DIRECTIONS,
-  GAME_STYLES,
 } from './shared/asciiGameEngine.js'
+import GameInfoPanel from './shared/GameInfoPanel.jsx'
+import GameOverlay from './shared/GameOverlay.jsx'
+import MobileGamepad from './shared/MobileGamepad.jsx'
 import PixelCanvas from './shared/PixelCanvas.jsx'
 
 // Square playing field (in grid cells)
@@ -22,16 +24,16 @@ const MAX_SPEED = 14
 // Colors for pixel graphics (using CSS custom properties via computed values)
 // These map to --color-primary-* variables
 const COLORS = {
-  background: '#000000',
-  wall: 'var(--color-primary-darker, #1a4a1a)',
-  snakeHead: 'var(--color-primary, #00ff00)',
-  snakeBody: 'var(--color-primary-dark, #00cc00)',
-  snakeBodyGhost: 'var(--color-primary-light, #66ff66)',
-  snakeTail: 'var(--color-primary-darker, #009900)',
-  food: 'var(--color-primary, #00ff00)',
-  foodAlt: 'var(--color-primary-light, #66ff66)',
-  powerUp: 'var(--color-primary-light, #66ff66)',
-  powerUpAlt: 'var(--color-primary, #00ff00)',
+  background: 'var(--well)',
+  wall: 'var(--dim)',
+  snakeHead: 'var(--accent)',
+  snakeBody: 'var(--dim)',
+  snakeBodyGhost: 'var(--text)',
+  snakeTail: 'var(--dim)',
+  food: 'var(--accent)',
+  foodAlt: 'var(--text)',
+  powerUp: 'var(--text)',
+  powerUpAlt: 'var(--accent)',
 }
 
 // Power-up settings
@@ -429,127 +431,16 @@ export default function GameFieldSnakePixel({ onGameComplete }) {
     }
   }, [gameState, startGame])
 
-  // Info Panel component
-  const InfoPanel = () => (
-    <div style={GAME_STYLES.infoPanelMobile}>
-      <div style={GAME_STYLES.infoPanelMobileItem}>
-        <span style={GAME_STYLES.infoPanelLabel}>SCORE</span>
-        <span style={GAME_STYLES.infoPanelValue}>{score}</span>
-      </div>
-      <div style={GAME_STYLES.infoPanelMobileItem}>
-        <span style={GAME_STYLES.infoPanelLabel}>LENGTH</span>
-        <span style={GAME_STYLES.infoPanelValue}>{snake.length}</span>
-      </div>
-      {wallWalkTimeLeft > 0 && (
-        <div style={GAME_STYLES.infoPanelMobileItem}>
-          <span style={{ ...GAME_STYLES.infoPanelLabel, color: '#ff6b6b' }}>GHOST</span>
-          <span style={{ ...GAME_STYLES.infoPanelValue, color: '#ff6b6b' }}>{wallWalkTimeLeft}s</span>
-        </div>
-      )}
-      <div style={GAME_STYLES.infoPanelMobileItem}>
-        <span style={GAME_STYLES.infoPanelLabel}>TOKENS</span>
-        <span style={GAME_STYLES.infoPanelValue}>100</span>
-      </div>
-    </div>
-  )
-
-  // Mobile Controls component
-  const MobileControls = () => (
-    <div style={GAME_STYLES.gamepad}>
-      {/* D-Pad (Left) */}
-      <div style={GAME_STYLES.dpad}>
-        <div /> {/* Empty top-left */}
-        <button
-          style={GAME_STYLES.dpadButton}
-          onTouchStart={(e) => { e.preventDefault(); handleInput('UP') }}
-          onClick={() => handleInput('UP')}
-        >▲</button>
-        <div /> {/* Empty top-right */}
-        <button
-          style={GAME_STYLES.dpadButton}
-          onTouchStart={(e) => { e.preventDefault(); handleInput('LEFT') }}
-          onClick={() => handleInput('LEFT')}
-        >◀</button>
-        <div style={GAME_STYLES.dpadCenter} /> {/* Center */}
-        <button
-          style={GAME_STYLES.dpadButton}
-          onTouchStart={(e) => { e.preventDefault(); handleInput('RIGHT') }}
-          onClick={() => handleInput('RIGHT')}
-        >▶</button>
-        <div /> {/* Empty bottom-left */}
-        <button
-          style={GAME_STYLES.dpadButton}
-          onTouchStart={(e) => { e.preventDefault(); handleInput('DOWN') }}
-          onClick={() => handleInput('DOWN')}
-        >▼</button>
-        <div /> {/* Empty bottom-right */}
-      </div>
-
-      {/* Action Buttons (Right) - Snake has no action buttons, just placeholder */}
-      <div style={GAME_STYLES.actionButtons}>
-        <div style={{ opacity: 0.3, fontSize: '10px', color: 'var(--color-primary-darker)' }}>
-          D-PAD ONLY
-        </div>
-      </div>
-    </div>
-  )
-
-  // Overlay content for different game states
-  const getOverlayContent = () => {
-    if (gameState === 'playing') return null
-
-    if (gameState === 'countdown') {
-      return (
-        <div style={{ fontSize: '48px', color: 'var(--color-primary)' }}>
-          {countdown}
-        </div>
-      )
-    }
-
-    if (gameState === 'ready') {
-      return (
-        <>
-          <div style={{ fontSize: '20px', marginBottom: '10px' }}>JASHOKU PIXEL</div>
-          <div style={{ marginBottom: '5px' }}>Collect treats and grow!</div>
-          <div style={{ marginBottom: '15px', fontSize: '12px' }}>How long can you survive?</div>
-          <div style={{ color: 'var(--color-primary)' }}>
-            [SPACE] to START
-          </div>
-        </>
-      )
-    }
-
-    if (gameState === 'lost') {
-      return (
-        <>
-          <div style={{ fontSize: '24px', marginBottom: '10px', color: '#ff6b6b' }}>
-            GAME OVER
-          </div>
-          <div style={{ marginBottom: '5px' }}>Score: {score}</div>
-          <div style={{ marginBottom: '5px' }}>Length: {snake.length}</div>
-          <div style={{ marginBottom: '15px' }}>The snake crashed!</div>
-          <div style={{ color: 'var(--color-primary)' }}>
-            [SPACE] or [CLICK] to TRY AGAIN
-          </div>
-        </>
-      )
-    }
-
-    return null
-  }
-
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '10px',
-        width: '100%',
-        height: '100%',
-      }}
-    >
-      <InfoPanel />
+    <div className="arcade arcade--pixels">
+      <GameInfoPanel
+        items={[
+          { label: 'SCORE', value: score },
+          { label: 'LENGTH', value: snake.length },
+          ...(wallWalkTimeLeft > 0 ? [{ label: 'GHOST', value: `${wallWalkTimeLeft}s`, alert: true }] : []),
+          { label: 'TOKENS', value: 100 },
+        ]}
+      />
       <PixelCanvas
         gridWidth={GAME_WIDTH}
         gridHeight={GAME_HEIGHT}
@@ -558,9 +449,33 @@ export default function GameFieldSnakePixel({ onGameComplete }) {
         onRender={handleRender}
         onClick={handleClick}
         renderDeps={[snake, foods, wallWalkTimeLeft, animTick]}
-        overlay={getOverlayContent()}
+        overlay={
+          <GameOverlay
+            gameState={gameState}
+            countdown={countdown}
+            gameConfig={{
+              title: 'JASHOKU PIXEL',
+              instructions: ['Collect treats and grow!'],
+              subtitle: 'How long can you survive?',
+              lostStats: [
+                { label: 'Score', value: score },
+                { label: 'Length', value: snake.length },
+              ],
+              lostMessage: 'The snake crashed!',
+            }}
+          />
+        }
       />
-      {isMobile && <MobileControls />}
+      {isMobile && (
+        <MobileGamepad
+          dpad={{
+            up: () => handleInput('UP'),
+            down: () => handleInput('DOWN'),
+            left: () => handleInput('LEFT'),
+            right: () => handleInput('RIGHT'),
+          }}
+        />
+      )}
     </div>
   )
 }

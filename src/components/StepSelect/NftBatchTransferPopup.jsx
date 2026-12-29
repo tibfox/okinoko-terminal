@@ -1,26 +1,20 @@
 import { useState, useMemo } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
-import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
-import FormField from '../common/FormField.jsx'
+import TextField from '../ui/TextField.jsx'
+import FormField from '../ui/FormField.jsx'
 import NftImage from '../common/NftImage.jsx'
 import useTrackedContract from '../../lib/useTrackedContract.js'
-
-const normalizeReceiver = (val) => {
-  let next = val.replace(/@/g, '')
-  if (!next.startsWith('hive:') && next.trim() !== '') {
-    next = 'hive:' + next.replace(/^hive:/, '').replace(/^:+/, '')
-  }
-  return next
-}
+import { normalizeReceiver } from '../../lib/tokenFormat.js'
+import Button from '../ui/Button.jsx'
 
 const modeBtn = (active) => ({
   padding: '4px 10px',
   cursor: 'pointer',
-  background: active ? 'var(--color-primary-darker)' : 'transparent',
-  color: active ? 'black' : 'var(--color-primary-darker)',
+  background: active ? 'var(--accent)' : 'transparent',
+  color: active ? 'var(--on-accent)' : 'var(--dim)',
   border: 'none',
-  fontSize: 'var(--font-size-base)',
-  fontFamily: 'var(--font-family-base)',
+  fontSize: 'var(--fs)',
+  fontFamily: 'var(--font)',
   letterSpacing: '0.03em',
 })
 
@@ -136,17 +130,17 @@ export default function NftBatchTransferPopup({ onClose, onSuccess, aioha, user,
   const canSubmit = validation.valid && !isProcessing
 
   return (
-    <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '60vh', overflowY: 'auto' }}>
-      <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', marginBottom: '0.25rem' }}>
+    <div className="form">
+      <div className="dim mb-1">
         {collectionInfo?.symbol || '???'} — Batch Transfer
       </div>
 
       {/* Recipient mode toggle */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: 'var(--font-size-base)' }}>
-        <span style={{ color: 'var(--color-primary-darker)' }}>Recipients:</span>
-        <span style={{ display: 'flex', border: '1px solid var(--color-primary-darkest)' }}>
+      <div className="flex items-center gap-2">
+        <span className="dim">Recipients:</span>
+        <span className="flex line">
           <span onClick={() => setRecipientMode('same')} style={modeBtn(recipientMode === 'same')}>Same</span>
-          <span onClick={() => setRecipientMode('individual')} style={{ ...modeBtn(recipientMode === 'individual'), borderLeft: '1px solid var(--color-primary-darkest)' }}>Individual</span>
+          <span onClick={() => setRecipientMode('individual')} style={{ ...modeBtn(recipientMode === 'individual'), borderLeft: '1px solid var(--line)' }}>Individual</span>
         </span>
       </div>
 
@@ -154,41 +148,34 @@ export default function NftBatchTransferPopup({ onClose, onSuccess, aioha, user,
       {recipientMode === 'same' && (
         <FormField label="Recipient" mandatory hintText="The Hive username to send tokens to.">
           {({ labelText }) => (
-            <FloatingLabelInput
+            <TextField
               label={labelText}
               type="text"
               value={to}
               onChange={(e) => setTo(normalizeReceiver(e.target.value))}
               placeholder="hive:username"
-              style={{ width: '100%' }}
             />
           )}
         </FormField>
       )}
 
-      <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', marginTop: '0.25rem' }}>
+      <div className="dim mt-1">
         Select tokens to transfer:
       </div>
 
       {selected.map((s, idx) => (
         <div
           key={s.tokenId}
-          style={{
-            display: 'flex', flexDirection: 'column', gap: s.checked && recipientMode === 'individual' ? '0.3rem' : 0,
-            padding: '0.4rem 0.5rem',
-            border: `1px solid ${s.checked ? 'var(--color-primary-darker)' : 'var(--color-primary-darkest)'}`,
-            cursor: 'pointer',
-            background: s.checked ? 'rgba(var(--color-primary-rgb, 0,255,0), 0.05)' : 'transparent',
-          }}
+          className="col pointer" style={{ gap: s.checked && recipientMode === 'individual' ? '0.3rem' : 0, padding: '0.4rem 0.5rem', border: `1px solid ${s.checked ? 'var(--line-strong)' : 'var(--line)'}`, background: s.checked ? 'var(--raise-soft)' : 'transparent' }}
         >
-          <div onClick={() => toggleChecked(idx)} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <input type="checkbox" checked={s.checked} readOnly style={{ accentColor: 'var(--color-primary)', cursor: 'pointer' }} />
+          <div onClick={() => toggleChecked(idx)} className="flex items-center gap-2">
+            <input type="checkbox" checked={s.checked} readOnly className="pointer" style={{ accentColor: 'var(--accent)' }} />
             <NftImage contractId={s.contractId} tokenId={s.tokenId} nftImageUrls={nftImageUrls} baseUri={baseUri} mode="avatar" />
-            <span style={{ flex: 1, fontSize: 'var(--font-size-base)', color: 'var(--color-primary)' }}>
+            <span className="grow accent">
               {s.tokenId}
             </span>
             {!s.isUnique && (
-              <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)' }}>
+              <span className="dim">
                 bal: {s.balance}
               </span>
             )}
@@ -200,29 +187,19 @@ export default function NftBatchTransferPopup({ onClose, onSuccess, aioha, user,
                 value={s.amount}
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => updateAmount(idx, e.target.value)}
-                style={{
-                  width: '60px',
-                  background: 'var(--color-primary-darkest)',
-                  border: '1px solid var(--color-primary-darker)',
-                  color: 'var(--color-primary)',
-                  fontSize: 'var(--font-size-base)',
-                  padding: '0.2rem 0.3rem',
-                  fontFamily: 'var(--font-family-base)',
-                  textAlign: 'right',
-                }}
+                className="raise line accent right" style={{ width: '60px', padding: '0.2rem 0.3rem' }}
               />
             )}
           </div>
           {/* Individual recipient field */}
           {s.checked && recipientMode === 'individual' && (
             <div onClick={(e) => e.stopPropagation()} style={{ paddingLeft: '1.5rem' }}>
-              <FloatingLabelInput
+              <TextField
                 label="Recipient"
                 type="text"
                 value={s.to}
                 onChange={(e) => updateTo(idx, e.target.value)}
                 placeholder="hive:username"
-                style={{ width: '100%' }}
               />
             </div>
           )}
@@ -230,38 +207,20 @@ export default function NftBatchTransferPopup({ onClose, onSuccess, aioha, user,
       ))}
 
       {selected.length === 0 && (
-        <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', padding: '0.5rem 0' }}>
+        <div className="dim" style={{ padding: '0.5rem 0' }}>
           No tokens in this collection.
         </div>
       )}
 
       {(error || validation.error) && (
-        <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', padding: '0.25rem 0' }}>
+        <div className="notice notice--err">
           {error || validation.error}
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={handleTransfer}
-        disabled={!canSubmit}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          background: canSubmit ? 'var(--color-primary-darkest)' : 'transparent',
-          color: canSubmit ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-          padding: '0.75rem 1rem',
-          cursor: canSubmit ? 'pointer' : 'not-allowed',
-          fontSize: 'var(--font-size-base)',
-          letterSpacing: '0.2em',
-          textTransform: 'uppercase',
-          fontFamily: 'var(--font-family-base)',
-          transition: 'all 0.2s ease',
-          opacity: canSubmit ? 1 : 0.4,
-          marginTop: '0.5rem',
-        }}
-      >
+      <Button variant="primary" block onClick={handleTransfer} disabled={!canSubmit}>
         {isProcessing ? 'Transferring...' : `Transfer ${checkedEntries.length} Token${checkedEntries.length !== 1 ? 's' : ''}`}
-      </button>
+      </Button>
     </div>
   )
 }

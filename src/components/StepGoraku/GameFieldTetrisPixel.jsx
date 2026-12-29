@@ -6,8 +6,10 @@ import {
   useCountdown,
   useIsMobile,
   randomInt,
-  GAME_STYLES,
 } from './shared/asciiGameEngine.js'
+import GameInfoPanel from './shared/GameInfoPanel.jsx'
+import GameOverlay from './shared/GameOverlay.jsx'
+import MobileGamepad from './shared/MobileGamepad.jsx'
 import PixelCanvas from './shared/PixelCanvas.jsx'
 
 // Key map for buffered input (left/right movement)
@@ -34,12 +36,12 @@ const DISPLAY_HEIGHT = BOARD_HEIGHT + 1 // board + border space (top + bottom)
 
 // Colors for pixel graphics (using CSS custom properties)
 const COLORS = {
-  background: '#000000',
-  border: 'var(--color-primary-darker, #1a4a1a)',
-  ghost: 'var(--color-primary-darker, #1a4a1a)',
-  block: 'var(--color-primary, #00ff00)',
-  blockLight: 'var(--color-primary-light, #66ff66)',
-  blockDark: 'var(--color-primary-dark, #00cc00)',
+  background: 'var(--well)',
+  border: 'var(--line-strong)',
+  ghost: 'var(--dim)',
+  block: 'var(--accent)',
+  blockLight: 'var(--text)',
+  blockDark: 'var(--dim)',
 }
 
 // Pixel art patterns for tetrominoes (8x8)
@@ -435,129 +437,16 @@ export default function GameFieldTetrisPixel({ onGameComplete }) {
     }
   }, [gameState, startGame])
 
-  // Info Panel component
-  const InfoPanel = () => (
-    <div style={GAME_STYLES.infoPanelMobile}>
-      <div style={GAME_STYLES.infoPanelMobileItem}>
-        <span style={GAME_STYLES.infoPanelLabel}>SCORE</span>
-        <span style={GAME_STYLES.infoPanelValue}>{score}</span>
-      </div>
-      <div style={GAME_STYLES.infoPanelMobileItem}>
-        <span style={GAME_STYLES.infoPanelLabel}>LINES</span>
-        <span style={GAME_STYLES.infoPanelValue}>{lines}</span>
-      </div>
-      <div style={GAME_STYLES.infoPanelMobileItem}>
-        <span style={GAME_STYLES.infoPanelLabel}>LEVEL</span>
-        <span style={GAME_STYLES.infoPanelValue}>{level}</span>
-      </div>
-      <div style={GAME_STYLES.infoPanelMobileItem}>
-        <span style={GAME_STYLES.infoPanelLabel}>TOKENS</span>
-        <span style={GAME_STYLES.infoPanelValue}>100</span>
-      </div>
-    </div>
-  )
-
-  // Mobile Controls component
-  const MobileControls = () => (
-    <div style={GAME_STYLES.gamepad}>
-      {/* D-Pad (Left) */}
-      <div style={GAME_STYLES.dpad}>
-        <div /> {/* Empty top-left */}
-        <div /> {/* Empty top - no up needed */}
-        <div /> {/* Empty top-right */}
-        <button
-          style={GAME_STYLES.dpadButton}
-          onTouchStart={(e) => { e.preventDefault(); addMoveAction('LEFT') }}
-        >◀</button>
-        <div style={GAME_STYLES.dpadCenter} /> {/* Center */}
-        <button
-          style={GAME_STYLES.dpadButton}
-          onTouchStart={(e) => { e.preventDefault(); addMoveAction('RIGHT') }}
-        >▶</button>
-        <div /> {/* Empty bottom-left */}
-        <button
-          style={GAME_STYLES.dpadButton}
-          onTouchStart={(e) => { e.preventDefault(); keysHeldRef.current.down = true }}
-          onTouchEnd={(e) => { e.preventDefault(); keysHeldRef.current.down = false }}
-          onTouchCancel={(e) => { e.preventDefault(); keysHeldRef.current.down = false }}
-        >▼</button>
-        <div /> {/* Empty bottom-right */}
-      </div>
-
-      {/* Action Buttons (Right) */}
-      <div style={GAME_STYLES.actionButtons}>
-        <div style={GAME_STYLES.actionButtonRow}>
-          <button
-            style={GAME_STYLES.actionButton}
-            onTouchStart={(e) => { e.preventDefault(); handleRotate() }}
-          >ROT</button>
-        </div>
-        <div style={GAME_STYLES.actionButtonRow}>
-          <button
-            style={GAME_STYLES.actionButton}
-            onTouchStart={(e) => { e.preventDefault(); handleHardDrop() }}
-          >DROP</button>
-        </div>
-      </div>
-    </div>
-  )
-
-  // Overlay content for different game states
-  const getOverlayContent = () => {
-    if (gameState === 'playing') return null
-
-    if (gameState === 'countdown') {
-      return (
-        <div style={{ fontSize: '48px', color: 'var(--color-primary)' }}>
-          {countdown}
-        </div>
-      )
-    }
-
-    if (gameState === 'ready') {
-      return (
-        <>
-          <div style={{ fontSize: '20px', marginBottom: '10px' }}>TETRIS PIXEL</div>
-          <div style={{ marginBottom: '5px' }}>Stack the blocks!</div>
-          <div style={{ marginBottom: '15px', fontSize: '12px' }}>Clear lines to score</div>
-          <div style={{ color: 'var(--color-primary)' }}>
-            [SPACE] to START
-          </div>
-        </>
-      )
-    }
-
-    if (gameState === 'lost') {
-      return (
-        <>
-          <div style={{ fontSize: '24px', marginBottom: '10px', color: 'var(--color-primary)' }}>
-            GAME ENDED
-          </div>
-          <div style={{ marginBottom: '5px' }}>Score: {score}</div>
-          <div style={{ marginBottom: '5px' }}>Level: {level} | Lines: {lines}</div>
-          <div style={{ marginBottom: '15px' }}>The blocks reached the top!</div>
-          <div style={{ color: 'var(--color-primary)' }}>
-            [SPACE] or [CLICK] to TRY AGAIN
-          </div>
-        </>
-      )
-    }
-
-    return null
-  }
-
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        gap: '10px',
-        width: '100%',
-        height: '100%',
-      }}
-    >
-      <InfoPanel />
+    <div className="arcade arcade--pixels">
+      <GameInfoPanel
+        items={[
+          { label: 'SCORE', value: score },
+          { label: 'LINES', value: lines },
+          { label: 'LEVEL', value: level },
+          { label: 'TOKENS', value: 100 },
+        ]}
+      />
       <PixelCanvas
         gridWidth={DISPLAY_WIDTH}
         gridHeight={DISPLAY_HEIGHT}
@@ -566,9 +455,34 @@ export default function GameFieldTetrisPixel({ onGameComplete }) {
         onRender={handleRender}
         onClick={handleClick}
         renderDeps={[board, currentPiece, pieceX, pieceY, nextPieces]}
-        overlay={getOverlayContent()}
+        overlay={
+          <GameOverlay
+            gameState={gameState}
+            countdown={countdown}
+            gameConfig={{
+              title: 'TETRIS PIXEL',
+              instructions: ['Stack the blocks!'],
+              subtitle: 'Clear lines to score',
+              lostTitle: 'GAME ENDED',
+              lostStats: [
+                { label: 'Score', value: score },
+                { label: 'Level', value: `${level} | Lines: ${lines}` },
+              ],
+              lostMessage: 'The blocks reached the top!',
+            }}
+          />
+        }
       />
-      {isMobile && <MobileControls />}
+      {isMobile && (
+        <MobileGamepad
+          keysHeldRef={keysHeldRef}
+          dpad={{ left: () => addMoveAction('LEFT'), right: () => addMoveAction('RIGHT'), down: true }}
+          actions={[
+            { label: 'ROT', onPress: handleRotate },
+            { label: 'DROP', onPress: handleHardDrop },
+          ]}
+        />
+      )}
     </div>
   )
 }

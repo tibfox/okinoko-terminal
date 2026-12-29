@@ -1,16 +1,11 @@
 import { useMemo, useState, useEffect } from 'preact/hooks'
-import { gql, useQuery, useClient, createClient, cacheExchange, fetchExchange } from '@urql/preact'
-import NeonListDropdown from './NeonListDropdown.jsx'
+import { gql, useQuery } from '@urql/preact'
+import Dropdown from '../ui/Dropdown.jsx'
+import Notice from '../ui/Notice.jsx'
 import { getNetworkConfigFromCookie } from '../terminal/providers/NetworkTypeProvider.jsx'
 
 const ESCROW_CONTRACT_ID = 'vsc1BgfucQVHwYBHuK2yMEv4AhYua9rtQ45Uoe'
 const VSC_ENDPOINT = getNetworkConfigFromCookie().graphqlEndpoint
-
-// Create a separate client for VSC chain queries
-const vscClient = createClient({
-  url: VSC_ENDPOINT,
-  exchanges: [cacheExchange, fetchExchange],
-})
 
 const buildEscrowQuery = (viewName, orderBy) => {
   const orderClause = orderBy ? `(order_by: { ${orderBy}: asc })` : ''
@@ -137,68 +132,27 @@ export default function EscrowDropdown({
   }, [userEscrows, escrowStates, param])
 
   if (!user) {
-    return (
-      <div style={{
-        padding: '12px 14px',
-        background: 'rgba(6, 6, 6, 0.9)',
-        border: '1px solid var(--color-primary-darkest)',
-        color: 'var(--color-primary-lighter)',
-        opacity: 0.7
-      }}>
-        User not available
-      </div>
-    )
+    return <Notice tone="dim">User not available</Notice>
   }
 
   if (fetching && !data) {
-    return (
-      <div style={{
-        padding: '12px 14px',
-        background: 'rgba(6, 6, 6, 0.9)',
-        border: '1px solid var(--color-primary-darkest)',
-        color: 'var(--color-primary-lighter)',
-        opacity: 0.7
-      }}>
-        Loading escrows…
-      </div>
-    )
+    return <Notice tone="dim">Loading escrows…</Notice>
   }
 
   if (error) {
-    return (
-      <div style={{
-        padding: '12px 14px',
-        background: 'rgba(6, 6, 6, 0.9)',
-        border: '1px solid var(--color-primary-darkest)',
-        color: 'var(--color-primary-lighter)',
-        opacity: 0.7
-      }}>
-        Error loading escrows
-      </div>
-    )
+    return <Notice tone="dim">Error loading escrows</Notice>
   }
 
   if (!options.length) {
-    return (
-      <div style={{
-        padding: '12px 14px',
-        background: 'rgba(6, 6, 6, 0.9)',
-        border: '1px solid var(--color-primary-darkest)',
-        color: 'var(--color-primary-lighter)',
-        opacity: 0.7
-      }}>
-        No escrows available for you
-      </div>
-    )
+    return <Notice tone="dim">No escrows available for you</Notice>
   }
 
   return (
-    <NeonListDropdown
+    <Dropdown
       options={options}
       value={value}
       onChange={onChange}
       placeholder={placeholder}
-      showCheck={false}
     />
   )
 }

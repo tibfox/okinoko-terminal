@@ -1,10 +1,11 @@
 import { useState, useMemo, useRef, useEffect } from 'preact/hooks'
 import { KeyTypes } from '@aioha/aioha'
-import FloatingLabelInput from '../../common/FloatingLabelInput.jsx'
-import NeonListDropdown from '../../common/NeonListDropdown.jsx'
+import TextField from '../../ui/TextField.jsx'
+import Dropdown from '../../ui/Dropdown.jsx'
 import { startDeploy, subscribeToLogs, checkHealth } from '../../../lib/contractDeployApi.js'
 import { useAssetSymbols, useNetworkType } from '../providers/NetworkTypeProvider.jsx'
 import { CONTRACT_TEMPLATES, filterTemplatesByTag } from '../../../lib/contractTemplates.js'
+import Button from '../../ui/Button.jsx'
 
 // Prefix for DAO contracts to enable on-chain discovery
 const DAO_CONTRACT_PREFIX = 'shindao_'
@@ -253,9 +254,9 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
 
   const getLogColor = (level) => {
     switch (level) {
-      case 'ERROR': return '#ff4444'
-      case 'DEBUG': return 'var(--color-primary-darker)'
-      default: return 'var(--color-primary-lighter)'
+      case 'ERROR': return 'var(--err)'
+      case 'DEBUG': return 'var(--dim)'
+      default: return 'var(--text)'
     }
   }
 
@@ -355,53 +356,28 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
   const showLogView = isProcessing || logs.length > 0 || error
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+    <div className="col gap-3">
       {!showLogView ? (
         <>
           {/* FORM VIEW */}
-          <div style={{ fontSize: 'var(--font-size-base)', lineHeight: '1.5', color: 'var(--color-primary-lighter)' }}>
+          <div className="text">
             {description || 'Deploy a WASM smart contract to the VSC network.'}
           </div>
 
           {/* WASM Source Tabs */}
           {!hideSourceTabs && (
-            <div style={{ display: 'flex', gap: '0' }}>
+            <div className="flex">
               <button
                 type="button"
                 onClick={() => setWasmSource('template')}
-                style={{
-                  flex: 1,
-                  border: '1px solid var(--color-primary-darker)',
-                  borderRight: 'none',
-                  background: wasmSource === 'template' ? 'var(--color-primary-darkest)' : 'transparent',
-                  color: wasmSource === 'template' ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-                  padding: '0.5rem 1rem',
-                  cursor: 'pointer',
-                  fontSize: 'calc(var(--font-size-base) * 0.9)',
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  fontFamily: 'var(--font-family-base)',
-                  transition: 'all 0.2s ease',
-                }}
+                className="grow line pointer upper" style={{ borderRight: 'none', background: wasmSource === 'template' ? 'var(--raise)' : 'transparent', color: wasmSource === 'template' ? 'var(--accent)' : 'var(--dim)', padding: '0.5rem 1rem', fontSize: 'calc(var(--fs) * 0.9)' }}
               >
                 Template WASM
               </button>
               <button
                 type="button"
                 onClick={() => setWasmSource('own')}
-                style={{
-                  flex: 1,
-                  border: '1px solid var(--color-primary-darker)',
-                  background: wasmSource === 'own' ? 'var(--color-primary-darkest)' : 'transparent',
-                  color: wasmSource === 'own' ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-                  padding: '0.5rem 1rem',
-                  cursor: 'pointer',
-                  fontSize: 'calc(var(--font-size-base) * 0.9)',
-                  letterSpacing: '0.1em',
-                  textTransform: 'uppercase',
-                  fontFamily: 'var(--font-family-base)',
-                  transition: 'all 0.2s ease',
-                }}
+                className="grow line pointer upper" style={{ background: wasmSource === 'own' ? 'var(--raise)' : 'transparent', color: wasmSource === 'own' ? 'var(--accent)' : 'var(--dim)', padding: '0.5rem 1rem', fontSize: 'calc(var(--fs) * 0.9)' }}
               >
                 Own WASM
               </button>
@@ -411,16 +387,11 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
           {/* Template Selector */}
           {wasmSource === 'template' && !hideTemplateDropdown && (
             templatesLoading ? (
-              <div style={{
-                padding: '0.75rem 1rem',
-                color: 'var(--color-primary-darker)',
-                border: '1px solid var(--color-primary-darkest)',
-                background: 'rgba(0, 0, 0, 0.6)',
-              }}>
+              <div className="dim line well" style={{ padding: '0.75rem 1rem' }}>
                 Loading templates...
               </div>
             ) : (
-              <NeonListDropdown
+              <Dropdown
                 options={templates.map(t => ({ value: t.id, label: t.label }))}
                 value={selectedTemplate}
                 onChange={setSelectedTemplate}
@@ -431,7 +402,7 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
 
           {/* File Upload (Own WASM) */}
           {wasmSource === 'own' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div className="col gap-2">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -439,24 +410,11 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
                 onChange={handleFileSelect}
                 style={{ display: 'none' }}
               />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                style={{
-                  border: '1px solid var(--color-primary-darker)',
-                  background: 'rgba(0, 0, 0, 0.6)',
-                  color: 'var(--color-primary-lighter)',
-                  padding: '0.75rem 1rem',
-                  cursor: 'pointer',
-                  fontSize: 'var(--font-size-base)',
-                  letterSpacing: '0.1em',
-                  textAlign: 'left',
-                }}
-              >
+              <Button small onClick={() => fileInputRef.current?.click()}>
                 {wasmFile ? wasmFile.name : 'Select WASM File...'}
-              </button>
+              </Button>
               {wasmFile && (
-                <div style={{ fontSize: 'calc(var(--font-size-base) * 0.85)', color: 'var(--color-primary-darker)' }}>
+                <div className="dim" style={{ fontSize: 'calc(var(--fs) * 0.85)' }}>
                   Size: {(wasmFile.size / 1024).toFixed(2)} KB
                 </div>
               )}
@@ -464,22 +422,18 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
           )}
 
           {/* Contract Name */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <FloatingLabelInput
+          <div className="col gap-1">
+            <TextField
               type="text"
               placeholder={isDaoDeployment ? 'shindao_my-dao' : 'my-contract'}
               label={nameLabel ? `${nameLabel} *` : (isDaoDeployment ? 'DAO Contract Name *' : 'Contract Name *')}
               value={name}
               onChange={(e) => setName(e.target.value)}
-              style={{ width: '100%' }}
             />
             {isDaoDeployment && (
-              <div style={{
-                fontSize: 'calc(var(--font-size-base) * 0.85)',
-                color: 'var(--color-primary-darker)',
-              }}>
+              <div className="dim" style={{ fontSize: 'calc(var(--fs) * 0.85)' }}>
                 {name.trim()
-                  ? <>Deploys as: <span style={{ color: 'var(--color-primary)' }}>{fullContractName}</span></>
+                  ? <>Deploys as: <span className="accent">{fullContractName}</span></>
                   : <>The shindao_ prefix will be added automatically</>
                 }
               </div>
@@ -487,79 +441,33 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
           </div>
 
           {/* Deploy Button */}
-          <button
-            type="button"
-            onClick={handleDeploy}
-            disabled={!isValidForm}
-            style={{
-              border: '1px solid var(--color-primary-darkest)',
-              background: isValidForm ? 'var(--color-primary-darkest)' : 'transparent',
-              color: isValidForm ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-              padding: '0.75rem 1rem',
-              cursor: isValidForm ? 'pointer' : 'not-allowed',
-              fontSize: 'var(--font-size-base)',
-              letterSpacing: '0.2em',
-              textTransform: 'uppercase',
-              fontFamily: 'var(--font-family-base)',
-              transition: 'all 0.2s ease',
-              opacity: isValidForm ? 1 : 0.4,
-            }}
-          >
+          <Button variant="primary" block onClick={handleDeploy} disabled={!isValidForm}>
             {deployButtonLabel || 'Deploy Contract'}
-          </button>
+          </Button>
 
           {/* Deployment Fee Notice */}
-          <div style={{
-            fontSize: 'var(--font-size-base)',
-            color: 'var(--color-primary)',
-            textAlign: 'center',
-            fontWeight: 'bold',
-          }}>
+          <div className="accent center">
             Deployment Fee: 10 {assetSymbols.HBD} will be taken from your Hive L1 wallet
           </div>
         </>
       ) : (
         <>
           {/* LOG VIEW */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            marginBottom: '0.5rem',
-          }}>
-            <div style={{
-              fontSize: 'var(--font-size-base)',
-              color: 'var(--color-primary-lighter)',
-              fontWeight: 'bold',
-            }}>
+          <div className="flex between items-center mb-2">
+            <div className="text">
               {isSigning ? 'Signing Transaction...' : (isProcessing ? 'Deploying...' : (error ? 'Deployment Failed' : (txResult ? 'Transaction Broadcast!' : 'Deployment Complete')))}
             </div>
-            <div style={{
-              fontSize: 'calc(var(--font-size-base) * 0.75)',
-              color: 'var(--color-primary-darker)',
-              fontFamily: 'monospace',
-            }}>
+            <div className="dim" style={{ fontSize: 'calc(var(--fs) * 0.75)', fontFamily: 'monospace' }}>
               {deploymentId?.substring(0, 8)}
             </div>
           </div>
 
           {/* Contract Info Summary */}
-          <div style={{
-            padding: '0.5rem',
-            background: 'rgba(0, 0, 0, 0.6)',
-            border: '1px solid var(--color-primary)',
-            fontSize: 'var(--font-size-base)',
-          }}>
-            <div style={{
-              color: 'var(--color-primary-lightest)',
-              fontWeight: 'bold',
-              marginBottom: '0.25rem',
-            }}>
+          <div className="p-2 well line-accent">
+            <div className="bright mb-1">
               Contract: {fullContractName}
             </div>
-            <div style={{
-              color: 'var(--color-primary-lightest)',
-            }}>
+            <div className="bright">
               Source: {wasmSource === 'template'
                 ? `${templates.find(t => t.id === selectedTemplate)?.repo || selectedTemplate} (build from source)`
                 : `${wasmFile?.name} (${(wasmFile?.size / 1024).toFixed(1)} KB)`
@@ -568,15 +476,8 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
           </div>
 
           {/* Real-time Logs */}
-          <div style={{
-            background: 'rgba(0, 0, 0, 0.4)',
-            border: '1px solid var(--color-primary-darkest)',
-            padding: '0.5rem',
-            overflowY: 'auto',
-            fontFamily: 'monospace',
-            fontSize: '0.85rem',
-          }}
-          className="neon-scroll deploy-logs"
+          <div style={{ fontFamily: 'monospace' }}
+          className="deploy-logs well line p-2 scroll small"
           >
             <style>{`
               .deploy-logs {
@@ -591,20 +492,16 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
               }
             `}</style>
             {logs.length === 0 ? (
-              <div style={{ color: 'var(--color-primary-darker)', fontStyle: 'italic' }}>
+              <div className="dim">
                 Connecting to deployment service...
               </div>
             ) : (
               logs.map((log, idx) => (
                 <div
                   key={idx}
-                  style={{
-                    color: getLogColor(log.level),
-                    padding: '2px 0',
-                    wordBreak: 'break-word',
-                  }}
+                  className="break" style={{ color: getLogColor(log.level), padding: '2px 0' }}
                 >
-                  <span style={{ color: 'var(--color-primary-darker)', marginRight: '8px' }}>
+                  <span className="dim mr-2">
                     [{formatTimestamp(log.timestamp)}]
                   </span>
                   {log.message}
@@ -616,25 +513,9 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
 
           {/* Status indicator */}
           {(isProcessing || isSigning) && (
-            <div style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.75rem',
-              padding: '0.5rem',
-            }}>
-              <div style={{
-                width: '20px',
-                height: '20px',
-                border: '2px solid var(--color-primary-darkest)',
-                borderTop: '2px solid var(--color-primary)',
-                borderRadius: '50%',
-                animation: 'spin 1s linear infinite',
-                flexShrink: 0,
-              }} />
-              <span style={{
-                fontSize: 'calc(var(--font-size-base) * 0.85)',
-                color: 'var(--color-primary)',
-              }}>
+            <div className="flex items-center gap-3 p-2">
+              <div className="no-shrink" style={{ width: '20px', height: '20px', border: '2px solid var(--line)', borderTop: '2px solid var(--accent)', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
+              <span className="accent" style={{ fontSize: 'calc(var(--fs) * 0.85)' }}>
                 {isSigning ? 'Signing transaction... please confirm in your wallet' : 'Processing... please wait'}
               </span>
               <style>{`
@@ -648,28 +529,16 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
 
           {/* Error Message */}
           {error && (
-            <div style={{
-              fontSize: 'var(--font-size-base)',
-              color: '#ff4444',
-              padding: '0.75rem',
-              border: '1px solid #ff4444',
-              background: 'rgba(255, 68, 68, 0.1)',
-            }}>
+            <div className="err p-3" style={{ border: '1px solid var(--err)', background: 'var(--err-soft)' }}>
               {error}
             </div>
           )}
 
           {/* Transaction Result */}
           {txResult && txResult.success && (
-            <div style={{
-              padding: '0.75rem',
-              background: 'rgba(0, 0, 0, 0.6)',
-              border: '1px solid var(--color-primary)',
-              color: 'var(--color-primary-lightest)',
-              fontSize: 'var(--font-size-base)',
-            }}>
-              <div style={{ fontWeight: 'bold' }}>Transaction Broadcast!</div>
-              <div style={{ marginTop: '0.25rem' }}>
+            <div className="p-3 well line-accent bright">
+              <div className="bright">Transaction Broadcast!</div>
+              <div className="mt-1">
                 TX ID: {txResult.txId}
               </div>
             </div>
@@ -680,13 +549,7 @@ export default function ContractDeployPopup({ aioha, user, description, filterTa
 
       {/* HiveAuth Message */}
       {showHiveAuthMessage && (
-        <div style={{
-          fontSize: 'var(--font-size-base)',
-          color: '#ff4444',
-          textAlign: 'center',
-          marginTop: '0.5rem',
-          letterSpacing: '0.05em'
-        }}>
+        <div className="err center mt-2">
           Please accept the transaction in HiveAuth
         </div>
       )}

@@ -17,7 +17,6 @@ import WizardStep from './WizardStep.jsx'
  * @param {Function} props.validateField - Optional custom validation function
  * @param {Function} props.validateStep - Optional step-level validation function (stepId) => { valid: boolean, issues?: string[] }
  * @param {Function} props.renderStepHeader - Optional function to render header content for a step
- * @param {boolean} props.isMobile - Whether to use mobile layout
  * @param {boolean} props.isSubmitting - Whether form is being submitted
  * @param {string} props.submitLabel - Label for the final submit button
  */
@@ -31,7 +30,6 @@ export default function WizardContainer({
   validateField,
   validateStep,
   renderStepHeader,
-  isMobile = false,
   isSubmitting = false,
   submitLabel = 'Create',
 }) {
@@ -85,32 +83,28 @@ export default function WizardContainer({
   }
 
   return (
-    <div className={`wizard-container ${isMobile ? 'wizard-container--mobile' : 'wizard-container--desktop'}`}>
+    <div className="wizard">
       <WizardProgress
         steps={steps}
         currentIndex={wizard.currentStepIndex}
         visitedSteps={wizard.visitedSteps}
         isStepValid={wizard.isStepValid}
         onStepClick={handleStepClick}
-        isMobile={isMobile}
       />
 
-      <div className="wizard-main">
+      <div className="wizard__main">
         <WizardStep
           step={wizard.currentStep}
           parameters={currentStepParameters}
           params={params}
           renderField={renderField}
           isReviewStep={wizard.currentStep.id === 'review'}
-          showValidationErrors={wizard.showValidationErrors}
           renderHeader={renderStepHeader}
-          isMobile={isMobile}
         />
 
         <WizardNavigation
           onPrev={handlePrev}
           onNext={handleNext}
-          canGoBack={!wizard.isFirstStep}
           canGoForward={wizard.canProceed || wizard.isLastStep}
           isFirstStep={wizard.isFirstStep}
           isLastStep={wizard.isLastStep}

@@ -29,25 +29,8 @@ export const getDaoFilterFromCookie = () => {
 }
 
 // Constants
-export const PIE_COLORS = ['#4fd1c5', '#ed64a6', '#63b3ed', '#f6ad55', '#9f7aea', '#68d391', '#f56565']
+export const PIE_COLORS = ['var(--accent)', 'var(--info)', 'var(--ok)', 'var(--alt)', 'var(--err)', 'var(--bright)', 'var(--line-strong)']
 export const ALLOWED_DAO_FILTERS = ['all', 'created', 'member', 'viewer']
-
-// Base button style generator
-export const baseButtonStyle = (active = false) => ({
-  backgroundColor: active ? 'var(--color-primary-darker)' : 'transparent',
-  color: active ? 'black' : 'var(--color-primary-lighter)',
-  textTransform: 'uppercase',
-  letterSpacing: '0.05em',
-  fontSize: 'var(--font-size-base)',
-  padding: '0.5em 1em',
-  cursor: 'pointer',
-  border: '1px solid var(--color-primary-darkest)',
-  display: 'inline-flex',
-  alignItems: 'center',
-  gap: '6px',
-  textAlign: 'left',
-  whiteSpace: 'nowrap',
-})
 
 // Parse semicolon-separated options
 export const parseOptions = (str) =>

@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react'
-import NeonButton from '../buttons/NeonButton.jsx'
-import NeonSwitch from './NeonSwitch.jsx'
+import { useState, useEffect } from 'react'
+import Button from '../ui/Button.jsx'
+import Switch from '../ui/Switch.jsx'
 
 export default function MetaInputField({
   paramName,
@@ -55,25 +55,11 @@ export default function MetaInputField({
   }
 
   return (
-    <div
-      style={{
-        border: '1px solid rgba(0,255,255,0.2)',
-        
-        padding: '6px',
-        marginTop: '4px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '8px',
-      }}
-    >
+    <div className="line p-1 mt-1 col gap-2">
       {entries.map((entry, i) => (
         <div
           key={i}
-          style={{
-            display: 'flex',
-            gap: '8px',
-            alignItems: 'center',
-          }}
+          className="flex gap-2 items-center"
         >
           {/* Key field */}
           <input
@@ -81,13 +67,12 @@ export default function MetaInputField({
             placeholder="key"
             value={entry.key}
             onChange={(e) => handleChange(i, 'key', e.target.value)}
-            className="vsc-input"
-            style={{ flex: 1, minWidth: 0 }}
+            className="input grow min-w-0"
           />
 
           {/* Value field */}
           {paramType === 'meta-string-bool' ? (
-            <NeonSwitch
+            <Switch
             name=''
               checked={!!entry.val}
               onChange={(val) => handleChange(i, 'val', val)}
@@ -101,8 +86,7 @@ export default function MetaInputField({
               onChange={(e) =>
                 handleChange(i, 'val', e.target.value.replace(/[^0-9]/g, ''))
               }
-              className="vsc-input"
-              style={{ flex: 1, minWidth: 0 }}
+              className="input grow min-w-0"
             />
           ) : paramType === 'meta-string-any' ? (
             <input
@@ -111,38 +95,25 @@ export default function MetaInputField({
               onChange={(e) =>
                 handleChange(i, 'val', parseAnyValue(e.target.value))
               }
-              className="vsc-input"
-              style={{ flex: 1, minWidth: 0 }}
+              className="input grow min-w-0"
             />
           ) : (
             <input
               type="text"
               value={entry.val}
               onChange={(e) => handleChange(i, 'val', e.target.value)}
-              className="vsc-input"
-              style={{ flex: 1, minWidth: 0 }}
+              className="input grow min-w-0"
             />
           )}
 
           {/* Remove button */}
-          <button
-            onClick={() => handleRemove(i)}
-            style={{
-              background: 'transparent',
-              border: '1px solid #0ff',
-              color: '#0ff',
-              cursor: 'pointer',
-              padding: '0 6px',
-              
-              flexShrink: 0,
-            }}
-          >
+          <Button small onClick={() => handleRemove(i)} className="no-shrink">
             ✖
-          </button>
+          </Button>
         </div>
       ))}
 
-      <NeonButton onClick={handleAdd}>＋ Add</NeonButton>
+      <Button onClick={handleAdd}>＋ Add</Button>
     </div>
   )
 }

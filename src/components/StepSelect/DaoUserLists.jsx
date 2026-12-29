@@ -2,27 +2,16 @@ import { useMemo, useState, useContext, useCallback, useEffect, useRef } from 'p
 import { useQuery, useClient } from '@urql/preact'
 import { useAioha } from '@aioha/react-ui'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import {
-  faChevronDown,
-  faChevronUp,
-  faCircleInfo,
-  faLink,
-  faPlusCircle,
-  faRocket,
-  faUserPlus,
-  faUserShield,
-  faUserAstronaut,
-  faPeopleGroup,
-} from '@fortawesome/free-solid-svg-icons'
-import NeonButton from '../buttons/NeonButton.jsx'
-import LoginModal from '../common/LoginModal.jsx'
-import Avatar from '../common/Avatar.jsx'
+import { faLink } from '@fortawesome/free-solid-svg-icons'
+import Button from '../ui/Button.jsx'
+import { useLogin } from '../common/LoginProvider.jsx'
+import Avatar from '../ui/Avatar.jsx'
 import contractsCfg from '../../data/contracts'
 import useExecuteHandler from '../../lib/useExecuteHandler.js'
 import { PopupContext } from '../../popup/context.js'
 import ContractDeployPopup from '../terminal/SubTerminals/ContractDeployPopup.jsx'
 import ProposalDetailPopup from './ProposalDetailPopup.jsx'
-import InfoIcon from '../common/InfoIcon.jsx'
+import Group from '../ui/Group.jsx'
 import DaoDetail from './DaoDetail.jsx'
 import DaoTile from './DaoTile.jsx'
 import { DAO_VSC_ID, DAO_JOIN_FN, DAO_USER_QUERY } from './daoQueries.js'
@@ -30,7 +19,6 @@ import {
   sameUser,
   getDaoGroupCollapseFromCookie,
   getDaoFilterFromCookie,
-  baseButtonStyle,
   parseOptions,
   isClosedProposal,
   formatNumber,
@@ -53,7 +41,6 @@ export default function DaoUserLists({
   const [joiningDaoId, setJoiningDaoId] = useState(null)
   const [groupCollapse, setGroupCollapse] = useState(getDaoGroupCollapseFromCookie)
   const [selectedDaoId, setSelectedDaoId] = useState(null)
-  const [showLoginModal, setShowLoginModal] = useState(false)
   const deepLinkHandledRef = useRef(false)
   const proposalDeepLinkHandledRef = useRef(false)
 
@@ -175,20 +162,10 @@ export default function DaoUserLists({
     disablePreview: true,
   })
 
-  // Sync loginRequired with showLoginModal
+  const { openLogin } = useLogin()
   useEffect(() => {
-    if (loginRequired) {
-      setShowLoginModal(true)
-    }
+    if (loginRequired) openLogin({ onCancel: clearPendingTransaction })
   }, [loginRequired])
-
-  // Handle modal close - cleanup pending transaction
-  const handleLoginModalClose = useCallback((val) => {
-    setShowLoginModal(typeof val === 'boolean' ? val : false)
-    if (!val) {
-      clearPendingTransaction()
-    }
-  }, [clearPendingTransaction])
 
   const projects = data?.projects ?? []
   const memberships = data?.memberships ?? []
@@ -284,21 +261,7 @@ export default function DaoUserLists({
     [daoRelationFilter, membershipMap, user]
   )
 
-  const renderEmptyState = (message) => (
-    <div
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        color: 'var(--color-primary-lighter)',
-        fontSize: 'var(--font-size-base)',
-        padding: '8px 2px',
-      }}
-    >
-      <FontAwesomeIcon icon={faCircleInfo} style={{ fontSize: '0.9rem' }} />
-      <span>{message}</span>
-    </div>
-  )
+  const renderEmptyState = (message) => <p className="dim">{message}</p>
 
   const renderDaoList = () => {
     if (!user) return renderEmptyState('Log in to see your DAOs.')
@@ -332,93 +295,37 @@ export default function DaoUserLists({
           memberCount={memberCount}
           activeProposalCount={activeProposalCount}
           treasuryStr={treasuryStr}
-          isMobile={isMobile}
           onClick={() => selectDao(dao.project_id)}
         />
       )
     }
 
-    const renderGroupSection = (title, daoList, icon, groupKey, hint = null) => {
-      if (daoList.length === 0) return null
-      const isCollapsed = groupCollapse[groupKey]
-
-      return (
-        <div key={title} style={{ marginBottom: '16px' }}>
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              marginBottom: '10px',
-              marginRight: '20px',
-              paddingBottom: '6px',
-              borderBottom: '1px solid var(--color-primary-darkest)',
-              cursor: 'pointer',
-            }}
-            onClick={() => toggleGroupCollapse(groupKey)}
-            role="button"
-            tabIndex={0}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                toggleGroupCollapse(groupKey)
-              }
-            }}
-          >
-            <FontAwesomeIcon icon={icon} style={{ color: 'var(--color-primary)', fontSize: '0.9rem' }} />
-            <span style={{
-              fontWeight: 700,
-              fontSize: 'var(--font-size-base)',
-              color: 'var(--color-primary-lighter)',
-              textTransform: 'uppercase',
-              letterSpacing: '0.05em',
-              flex: 1,
-            }}>
-              {title} ({daoList.length})
-            </span>
-            {hint && (
-              <span onClick={(e) => e.stopPropagation()}>
-                <InfoIcon tooltip={hint} />
-              </span>
-            )}
-            <FontAwesomeIcon
-              icon={isCollapsed ? faChevronDown : faChevronUp}
-              style={{ fontSize: '0.9rem', opacity: 0.7 }}
-            />
-          </div>
-          {!isCollapsed && (
-            <div style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              gap: '10px',
-              justifyContent: 'center',
-              paddingRight: '12px',
-            }}>
-              {daoList.map(renderDaoTile)}
-            </div>
-          )}
-        </div>
-      )
-    }
+    const groups = [
+      { key: 'creator', title: 'Created by you', daos: groupedDaos.creator },
+      { key: 'member', title: 'Member', daos: groupedDaos.member },
+      {
+        key: 'public',
+        title: 'Public DAOs',
+        daos: groupedDaos.public,
+        hint: 'You can create proposals in public DAOs but only members can vote on them.',
+      },
+    ]
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        {renderGroupSection('Created by You', groupedDaos.creator, faUserShield, 'creator')}
-        {renderGroupSection('Member', groupedDaos.member, faUserAstronaut, 'member')}
-        {renderGroupSection('Public DAOs', groupedDaos.public, faPeopleGroup, 'public', 'You can create proposals in public DAOs but only members can vote on them.')}
-        {filteredDaos.length === 0 && (
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: 'var(--color-primary-lighter)',
-            fontSize: 'var(--font-size-base)',
-            padding: '8px 2px',
-          }}>
-            <FontAwesomeIcon icon={faCircleInfo} style={{ fontSize: '0.9rem' }} />
-            <span>No DAOs match the current filter.</span>
-          </div>
-        )}
+      <div className="col gap-3">
+        {groups.map(({ key, title, daos: list, hint }) => (
+          <Group
+            key={key}
+            title={title}
+            count={list.length}
+            hint={hint}
+            collapsed={groupCollapse[key]}
+            onToggle={() => toggleGroupCollapse(key)}
+          >
+            <div className="cards">{list.map(renderDaoTile)}</div>
+          </Group>
+        ))}
+        {filteredDaos.length === 0 && renderEmptyState('No DAOs match the current filter.')}
       </div>
     )
   }
@@ -474,13 +381,9 @@ export default function DaoUserLists({
       title: 'Join DAO',
       width: '900px',
       body: () => (
-        <div style={{
-          display: 'grid',
-          gridTemplateColumns: joinableDaos.length > 1 ? 'repeat(2, 1fr)' : '1fr',
-          gap: '16px',
-        }}>
+        <div className="grid gap-3" style={{ gridTemplateColumns: joinableDaos.length > 1 ? 'repeat(2, 1fr)' : '1fr' }}>
             {joinableDaos.length === 0 && (
-              <div style={{ color: 'var(--color-primary-lighter)', padding: '20px', textAlign: 'center', gridColumn: '1 / -1' }}>
+              <div className="text p-4 center" style={{ gridColumn: '1 / -1' }}>
                 No joinable DAOs available right now.
               </div>
             )}
@@ -506,55 +409,24 @@ export default function DaoUserLists({
               return (
                 <div
                   key={`joinable-${dao.project_id}`}
-                  style={{
-                    border: '1px solid var(--color-primary-darkest)',
-                    background: 'linear-gradient(135deg, rgba(246, 173, 85, 0.05) 0%, rgba(79, 209, 197, 0.05) 100%)',
-                    overflow: 'hidden',
-                  }}
+                  className="line"
                 >
                   {/* Header with Avatar */}
-                  <div
-                    style={{
-                      display: 'flex',
-                      gap: '16px',
-                      padding: '16px',
-                      borderBottom: '1px solid var(--color-primary-darkest)',
-                      background: 'rgba(0, 0, 0, 0.3)',
-                    }}
-                  >
+                  <div className="flex gap-3 p-3 line-bottom well">
                     <Avatar username={dao.created_by} size={80} />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                        <div style={{ fontWeight: 700, fontSize: 'var(--font-size-base)' }}>
+                    <div className="grow min-w-0">
+                      <div className="flex between items-start gap-2">
+                        <div className="bright">
                           {dao.name || `DAO #${dao.project_id}`}
                         </div>
-                        <div
-                          style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            gap: '4px',
-                          }}
-                        >
-                          <div
-                            style={{
-                              fontSize: 'var(--font-size-label)',
-                              color: 'var(--color-primary)',
-                              letterSpacing: '0.05em',
-                              textTransform: 'uppercase',
-                            }}
-                          >
+                        <div className="col items-center gap-1">
+                          <div className="small accent upper">
                             #{dao.project_id}
                           </div>
                           {dao.url && (
                             <FontAwesomeIcon
                               icon={faLink}
-                              style={{
-                                fontSize: '0.85rem',
-                                color: 'var(--color-primary)',
-                                cursor: 'pointer',
-                                opacity: 0.8,
-                              }}
+                              className="accent pointer"
                               title="Open project URL"
                               onClick={() => {
                                 try {
@@ -565,11 +437,11 @@ export default function DaoUserLists({
                           )}
                         </div>
                       </div>
-                      <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.7, marginTop: '4px' }}>
+                      <div className="dim mt-1">
                         by {dao.created_by || 'Unknown'}
                       </div>
                       {dao.description && (
-                        <div style={{ fontSize: 'var(--font-size-base)', opacity: 0.85, marginTop: '8px', lineHeight: 1.4 }}>
+                        <div className="mt-2">
                           {dao.description}
                         </div>
                       )}
@@ -578,14 +450,7 @@ export default function DaoUserLists({
 
                   {/* Properties Grid */}
                   <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(2, 1fr)',
-                      gap: '1px',
-                      background: 'var(--color-primary-darkest)',
-                      margin: '0',
-                      borderBottom: '1px solid var(--color-primary-darkest)',
-                    }}
+                    className="grid gap-1 raise m-0 line-bottom" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}
                   >
                     {(() => {
                       const activeMembers = members.filter(m => m.active).length
@@ -604,18 +469,12 @@ export default function DaoUserLists({
                     })().map((item, idx) => (
                       <div
                         key={idx}
-                        style={{
-                          padding: '10px 12px',
-                          background: 'black',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '2px',
-                        }}
+                        className="col gap-1" style={{ padding: '10px 12px' }}
                       >
-                        <div style={{ fontSize: 'var(--font-size-label)', opacity: 0.6, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                        <div className="small dim upper">
                           {item.label}
                         </div>
-                        <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lighter)' }}>
+                        <div className="text">
                           {item.value}
                         </div>
                       </div>
@@ -623,8 +482,8 @@ export default function DaoUserLists({
                   </div>
 
                   {/* Join Button */}
-                  <div style={{ padding: '12px 16px', background: 'rgba(0, 0, 0, 0.3)', display: 'flex', justifyContent: 'center' }}>
-                    <NeonButton
+                  <div className="well flex justify-center" style={{ padding: '12px 16px' }}>
+                    <Button
                       disabled={joinPending || joiningDaoId === dao.project_id}
                       onClick={() => handleJoinDao(dao)}
                     >
@@ -637,7 +496,7 @@ export default function DaoUserLists({
                             }
                             return 'Join DAO'
                           })()}
-                    </NeonButton>
+                    </Button>
                   </div>
                 </div>
               )
@@ -739,61 +598,14 @@ export default function DaoUserLists({
     )
   }
 
-  // Login modal for join DAO
-  const loginModal = (
-    <LoginModal
-      showModal={showLoginModal}
-      setShowModal={handleLoginModalClose}
-    />
-  )
-
-  // Show detail view if a DAO is selected
-  if (selectedDaoId !== null) {
-    return (
-      <>
-        {loginModal}
-        {renderDaoDetailView()}
-      </>
-    )
-  }
+  if (selectedDaoId !== null) return renderDaoDetailView()
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        gap: '10px',
-      }}
-    >
-      {loginModal}
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <button
-          className="dao-header-cta"
-          onClick={() => openJoinPopup()}
-          style={baseButtonStyle(false)}
-          title="Join DAO"
-        >
-          <FontAwesomeIcon icon={faUserPlus} style={{ fontSize: '0.9rem' }} />
-          <span>Join DAO</span>
-        </button>
-        <button
-          className="dao-header-cta"
-          onClick={() => onCreateDao?.()}
-          style={baseButtonStyle(false)}
-          title="Create DAO"
-        >
-          <FontAwesomeIcon icon={faPlusCircle} style={{ fontSize: '0.9rem' }} />
-          <span>Create DAO</span>
-        </button>
-        <button
-          className="dao-header-cta"
-          onClick={handleDeployDaoClick}
-          style={baseButtonStyle(false)}
-          title="Deploy your own DAO contract"
-        >
-          <FontAwesomeIcon icon={faRocket} style={{ fontSize: '0.9rem' }} />
-          <span>Deploy Own DAO</span>
-        </button>
+    <div className="col gap-3">
+      <div className="flex wrap gap-2">
+        <Button small onClick={openJoinPopup}>Join DAO</Button>
+        <Button small onClick={() => onCreateDao?.()}>Create DAO</Button>
+        <Button small onClick={handleDeployDaoClick}>Deploy own DAO</Button>
       </div>
       {renderDaoList()}
     </div>

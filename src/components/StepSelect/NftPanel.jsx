@@ -1,6 +1,28 @@
 import { useState, useEffect, useContext, useCallback, useMemo, useRef } from 'preact/hooks'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faRocket, faImage, faWallet, faSpinner, faPaperPlane, faFire, faHammer, faClockRotateLeft, faPause, faPlay, faUserShield, faLayerGroup, faHandshake, faLink, faGlobe, faTags, faBoxesStacked, faFilter, faSortUp, faSortDown, faSort, faChevronRight, faChevronDown, faChevronLeft, faList, faGrip, faArrowLeft, faListOl, faKey, faFileLines, faFolder } from '@fortawesome/free-solid-svg-icons'
+import {
+  faRocket,
+  faImage,
+  faPaperPlane,
+  faFire,
+  faHammer,
+  faClockRotateLeft,
+  faPause,
+  faPlay,
+  faUserShield,
+  faLayerGroup,
+  faHandshake,
+  faLink,
+  faGlobe,
+  faTags,
+  faBoxesStacked,
+  faChevronRight,
+  faChevronDown,
+  faChevronLeft,
+  faListOl,
+  faKey,
+  faFileLines,
+} from '@fortawesome/free-solid-svg-icons'
 import { KeyTypes } from '@aioha/aioha'
 import { createClient as createWSClient } from 'graphql-ws'
 import { useAioha } from '@aioha/react-ui'
@@ -25,33 +47,33 @@ import NftTokenApprovePopup from './NftTokenApprovePopup.jsx'
 import NftSetCollectionMetadataPopup from './NftSetCollectionMetadataPopup.jsx'
 import NftDistributePopup from './NftDistributePopup.jsx'
 import TokenActionMenu from './TokenActionMenu.jsx'
-import NeonListDropdown from '../common/NeonListDropdown.jsx'
-import DataTable from '../common/DataTable.jsx'
+import DataTable from '../ui/DataTable.jsx'
 import NftImage from '../common/NftImage.jsx'
+import Button from '../ui/Button.jsx'
+import Loading from '../ui/Loading.jsx'
+import SortButton from '../ui/SortButton.jsx'
+import { Tabs } from '../ui/Tabs.jsx'
+import { Breadcrumb, CardGrid, FilterBar, FilterSelect, ListToolbar, NftCard } from './nftView.jsx'
 
 const TABS = {
   YOUR_NFTS: 'your_nfts',
   YOUR_COLLECTIONS: 'your_collections',
 }
 
-const tabStyle = (isActive) => ({
-  flex: 1,
-  padding: '10px 12px',
-  background: isActive ? 'var(--color-primary-darker)' : 'transparent',
-  color: isActive ? 'black' : 'var(--color-primary-lighter)',
-  border: '1px solid var(--color-primary-darkest)',
-  cursor: 'pointer',
-  textTransform: 'uppercase',
-  fontSize: 'var(--font-size-base)',
-  letterSpacing: '0.05em',
-  display: 'flex',
-  justifyContent: 'center',
-  alignItems: 'center',
-  gap: '6px',
-  minWidth: '100px',
-  fontFamily: 'var(--font-family-base)',
-  zIndex: 1,
-})
+const TYPE_OPTIONS = [
+  { value: 'unique', label: 'Unique' },
+  { value: 'editioned', label: 'Editioned' },
+]
+
+const DATE_OPTIONS = [
+  { value: '24h', label: 'Last 24h' },
+  { value: '7d', label: 'Last 7 days' },
+  { value: '30d', label: 'Last 30 days' },
+  { value: '90d', label: 'Last 90 days' },
+  { value: '1y', label: 'Last year' },
+]
+
+const countLabel = (count, noun) => `${count} ${noun}${count === 1 ? '' : 's'}`
 
 // ===== Image URL extraction from properties =====
 
@@ -361,12 +383,12 @@ const PAGE_SIZE = 50
 
 const pageSelectorStyle = {
   display: 'flex', alignItems: 'center', gap: '10px', width: '100%',
-  padding: '4px 0', fontSize: 'var(--font-size-base)', fontFamily: 'var(--font-family-base)',
-  color: 'var(--color-primary-darker)',
+  padding: '4px 0',  
+  color: 'var(--dim)',
 }
 const pageArrowStyle = (enabled) => ({
   cursor: enabled ? 'pointer' : 'default',
-  color: enabled ? 'var(--color-primary-darker)' : 'var(--color-primary-darkest)',
+  color: enabled ? 'var(--dim)' : 'var(--dim)',
   padding: '2px 6px',
 })
 
@@ -376,16 +398,16 @@ function PageSelector({ page, totalPages, total, pageSize, onPageChange }) {
   const to = Math.min((page + 1) * pageSize, total)
   return (
     <div style={pageSelectorStyle}>
-      <span style={{ color: 'var(--color-primary-darker)' }}>{from}-{to} of {total}</span>
-      <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}>
+      <span className="dim">{from}-{to} of {total}</span>
+      <span className="ml-auto flex items-center gap-1">
         <span style={pageArrowStyle(page > 0)} onClick={() => page > 0 && onPageChange(page - 1)}>
-          <FontAwesomeIcon icon={faChevronLeft} style={{ fontSize: '0.65rem' }} />
+          <FontAwesomeIcon icon={faChevronLeft} />
         </span>
-        <span style={{ color: 'var(--color-primary-lightest)' }}>
+        <span className="bright">
           {page + 1} / {totalPages}
         </span>
         <span style={pageArrowStyle(page < totalPages - 1)} onClick={() => page < totalPages - 1 && onPageChange(page + 1)}>
-          <FontAwesomeIcon icon={faChevronRight} style={{ fontSize: '0.65rem' }} />
+          <FontAwesomeIcon icon={faChevronRight} />
         </span>
       </span>
     </div>
@@ -1116,18 +1138,18 @@ export default function NftPanel({ user, isMobile }) {
     const userNftCount = userNfts.filter((n) => n.contractId === contractId).reduce((sum, n) => sum + n.balance, 0)
 
     const InfoTable = ({ items }) => (
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-base)' }}>
+      <table className="w-full" style={{ borderCollapse: 'collapse' }}>
         <thead>
           <tr>
             {items.map(([label]) => (
-              <th key={label} style={{ padding: '0.35rem 0.5rem', color: 'var(--color-primary-darker)', fontWeight: 400, textAlign: 'left', borderBottom: '1px solid var(--color-primary-darkest)' }}>{label}</th>
+              <th key={label} className="dim left line-bottom" style={{ padding: '0.35rem 0.5rem' }}>{label}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           <tr>
             {items.map(([label, value]) => (
-              <td key={label} style={{ padding: '0.35rem 0.5rem', color: 'var(--color-primary-lightest)', wordBreak: 'break-all' }}>{value}</td>
+              <td key={label} className="bright break" style={{ padding: '0.35rem 0.5rem' }}>{value}</td>
             ))}
           </tr>
         </tbody>
@@ -1138,43 +1160,35 @@ export default function NftPanel({ user, isMobile }) {
     openNftPopup({
       title: `${info.symbol || '???'} — Collection Info`,
       body: () => (
-        <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '60vh', overflowY: 'auto', fontSize: 'var(--font-size-base)' }}>
+        <div className="col gap-3 scroll" style={{ maxHeight: '60vh' }}>
           {/* Header */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', padding: '0.5rem 0' }}>
-            <div style={{
-              width: '80px', height: '80px', borderRadius: '50%',
-              border: '2px solid var(--color-primary-darkest)',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              flexShrink: 0, background: 'rgba(0, 0, 0, 0.5)', overflow: 'hidden',
-            }}>
+          <div className="flex items-center gap-3" style={{ padding: '0.5rem 0' }}>
+            <div className="flex items-center justify-center no-shrink well clip" style={{ width: '80px', height: '80px', borderRadius: '50%', border: '2px solid var(--line)' }}>
               {iconUrl ? (
                 <NftImage src={iconUrl} mode="tile" />
               ) : (
-                <span style={{ color: 'var(--color-primary)', fontSize: '1.5rem', fontWeight: 700, letterSpacing: '0.05em' }}>
+                <span className="accent" style={{ fontSize: '1.5rem' }}>
                   {(info.symbol || '???').slice(0, 4)}
                 </span>
               )}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0, flex: 1 }}>
-              <div style={{ color: 'var(--color-primary-lightest)', fontSize: '1.5rem', fontWeight: 700 }}>
+            <div className="col gap-1 min-w-0 grow">
+              <div className="bright" style={{ fontSize: '1.5rem' }}>
                 {info.name || 'Unknown Collection'}
                 {info.paused && (
-                  <span style={{ color: '#ff4444', marginLeft: '0.5rem', fontSize: 'var(--font-size-base)', fontWeight: 400 }}>
-                    <FontAwesomeIcon icon={faPause} style={{ marginRight: '0.25rem' }} />
+                  <span className="err ml-2">
+                    <FontAwesomeIcon icon={faPause} className="mr-1" />
                     PAUSED
                   </span>
                 )}
               </div>
-              <div style={{ color: 'var(--color-primary-darker)', wordBreak: 'break-all' }}>
+              <div className="dim break">
                 {info.owner || '-'}
               </div>
             </div>
-            <div style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0,
-              border: '1px solid var(--color-primary-darkest)', padding: '0.5rem 0.75rem',
-            }}>
-              <div style={{ color: 'var(--color-primary-darker)' }}>You Own</div>
-              <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>
+            <div className="col items-end no-shrink line" style={{ padding: '0.5rem 0.75rem' }}>
+              <div className="dim">You Own</div>
+              <div className="bright">
                 {userNftCount} NFT{userNftCount !== 1 ? 's' : ''}
               </div>
             </div>
@@ -1190,7 +1204,7 @@ export default function NftPanel({ user, isMobile }) {
           {/* Details table */}
           <InfoTable items={[
             ['Contract', (
-              <a href={`https://vsc.techcoderx.com/contract/${contractId}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>
+              <a href={`https://vsc.techcoderx.com/contract/${contractId}`} target="_blank" rel="noopener noreferrer" className="accent">
                 {contractId.slice(0, 8)}...
               </a>
             )],
@@ -1248,18 +1262,18 @@ export default function NftPanel({ user, isMobile }) {
     }
 
     const InfoTable = ({ items }) => (
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 'var(--font-size-base)' }}>
+      <table className="w-full" style={{ borderCollapse: 'collapse' }}>
         <thead>
           <tr>
             {items.map(([label]) => (
-              <th key={label} style={{ padding: '0.35rem 0.5rem', color: 'var(--color-primary-darker)', fontWeight: 400, textAlign: 'left', borderBottom: '1px solid var(--color-primary-darkest)' }}>{label}</th>
+              <th key={label} className="dim left line-bottom" style={{ padding: '0.35rem 0.5rem' }}>{label}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           <tr>
             {items.map(([label, value]) => (
-              <td key={label} style={{ padding: '0.35rem 0.5rem', color: 'var(--color-primary-lightest)', wordBreak: 'break-all' }}>{value}</td>
+              <td key={label} className="bright break" style={{ padding: '0.35rem 0.5rem' }}>{value}</td>
             ))}
           </tr>
         </tbody>
@@ -1269,32 +1283,29 @@ export default function NftPanel({ user, isMobile }) {
     openNftPopup({
       title: `${state.symbol || '???'} — ${nft.tokenId}`,
       body: () => (
-          <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', maxHeight: '60vh', overflowY: 'auto', fontSize: 'var(--font-size-base)', paddingLeft: '0.5rem', paddingRight: '0.5rem' }}>
+          <div className="col gap-3 scroll" style={{ maxHeight: '60vh', paddingLeft: '0.5rem', paddingRight: '0.5rem' }}>
             {/* Image */}
             <NftImage src={imgSrc} mode="large" />
 
             {/* Header */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', minWidth: 0, flex: 1 }}>
-                <div style={{ color: 'var(--color-primary-lightest)', fontSize: '1.5rem', fontWeight: 700 }}>
+            <div className="flex items-center gap-3">
+              <div className="col gap-1 min-w-0 grow">
+                <div className="bright" style={{ fontSize: '1.5rem' }}>
                   {nft.tokenId}
                 </div>
-                <div style={{ color: 'var(--color-primary-darker)' }}>
-                  <span onClick={() => { popup?.closePopup?.(); handleCollectionInfoClick(nft.contractId) }} style={{ cursor: 'pointer', textDecoration: 'underline' }}>
+                <div className="dim">
+                  <span onClick={() => { popup?.closePopup?.(); handleCollectionInfoClick(nft.contractId) }} className="pointer" style={{ textDecoration: 'underline' }}>
                     {state.name || state.symbol || nft.contractId.slice(0, 12) + '…'}
                   </span>
                 </div>
               </div>
-              <div style={{
-                display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0,
-                border: '1px solid var(--color-primary-darkest)', padding: '0.5rem 0.75rem',
-              }}>
+              <div className="col items-end no-shrink line" style={{ padding: '0.5rem 0.75rem' }}>
                 {nft.isUnique ? (
-                  <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>Unique</div>
+                  <div className="bright">Unique</div>
                 ) : (
                   <>
-                    <div style={{ color: 'var(--color-primary-darker)' }}>Editioned</div>
-                    <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>
+                    <div className="dim">Editioned</div>
+                    <div className="bright">
                       {nft.balance ?? nft.supply ?? '?'}/{nft.maxSupply || nft.supply || '?'}
                     </div>
                   </>
@@ -1313,40 +1324,28 @@ export default function NftPanel({ user, isMobile }) {
             {/* Details table */}
             <InfoTable items={[
               ['Contract', (
-                <a href={`https://vsc.techcoderx.com/contract/${nft.contractId}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', textDecoration: 'none' }}>
+                <a href={`https://vsc.techcoderx.com/contract/${nft.contractId}`} target="_blank" rel="noopener noreferrer" className="accent">
                   {nft.contractId.slice(0, 8)}...
                 </a>
               )],
               ['Collection', state.symbol || '???'],
               ...(baseUri ? [['URI', (
-                <span style={{ color: 'var(--color-primary)', wordBreak: 'break-all' }}>{baseUri}{nft.tokenId}</span>
+                <span className="accent break">{baseUri}{nft.tokenId}</span>
               )]] : []),
             ]} />
 
             {/* Properties */}
             {(properties || inheritedProperties) && (
               <div>
-                <div style={{ color: 'var(--color-primary-darker)', marginBottom: '0.35rem' }}>
+                <div className="dim mb-1">
                   Properties
                   {!properties && inheritedProperties && (
-                    <span style={{ opacity: 0.6, marginLeft: '6px', fontSize: 'var(--font-size-base)' }}>
+                    <span className="dim ml-1">
                       (inherited from {nft.templateId})
                     </span>
                   )}
                 </div>
-                <pre style={{
-                  background: 'rgba(0, 0, 0, 0.5)',
-                  border: '1px solid var(--color-primary-darkest)',
-                  padding: '0.5rem',
-                  color: 'var(--color-primary)',
-                  fontFamily: 'monospace',
-                  fontSize: 'var(--font-size-label)',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-all',
-                  margin: 0,
-                  maxHeight: '200px',
-                  overflow: 'auto',
-                }}>
+                <pre className="well line p-2 accent small pre-wrap break m-0 scroll" style={{ fontFamily: 'monospace', maxHeight: '200px' }}>
                   {typeof (properties || inheritedProperties) === 'object' ? JSON.stringify(properties || inheritedProperties, null, 2) : (properties || inheritedProperties)}
                 </pre>
               </div>
@@ -1659,72 +1658,27 @@ export default function NftPanel({ user, isMobile }) {
     return rows
   }, [userNfts, searchQuery, filterCollection, filterType, filterMinter, filterMintDate, filterReceivedDate, sortCol, sortDir])
 
-  const SortHeader = ({ label, col, align }) => {
-    const icon = sortCol === col ? (sortDir === 'asc' ? faSortUp : faSortDown) : faSort
-    return (
-      <span
-        onClick={() => handleSort(col)}
-        style={{ cursor: 'pointer', userSelect: 'none', display: 'flex', alignItems: 'center', gap: '4px', justifyContent: align === 'right' ? 'flex-end' : 'flex-start' }}
-      >
-        {label}
-        <FontAwesomeIcon icon={icon} style={{ fontSize: '0.65rem', opacity: sortCol === col ? 1 : 0.3 }} />
-      </span>
-    )
-  }
+  const SortHeader = ({ label, col }) => (
+    <SortButton label={label} direction={sortCol === col ? sortDir : null} onClick={() => handleSort(col)} />
+  )
 
   // ===== Shared tile components =====
 
   const CollectionTile = ({ contractId, onClick, actions, subtitle }) => {
     const state = collectionStates[contractId]
     const isInitialized = state?.isInit
-    const collSymbol = (isInitialized && state.symbol) || '???'
-    const collName = (isInitialized && state.name) || ''
-    const collIcon = collectionMetadata[contractId]?.icon || null
-
+    const symbol = (isInitialized && state.symbol) || '???'
+    const name = isInitialized && state.name !== symbol ? state.name : null
     return (
-      <div
+      <NftCard
+        image={collectionMetadata[contractId]?.icon}
+        title={symbol}
+        note={name}
+        left={subtitle}
+        flags={[!isInitialized && 'Not initialized', state?.paused && 'Paused']}
+        actions={actions}
         onClick={onClick}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          padding: '10px', cursor: 'pointer',
-          display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px',
-          transition: 'border-color 0.15s', background: 'rgba(0, 0, 0, 0.2)',
-          position: 'relative',
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary)' }}
-        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary-darkest)' }}
-      >
-        {actions && (
-          <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 2 }}>
-            {actions}
-          </div>
-        )}
-        <div style={{
-          width: '100%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          background: 'rgba(0, 0, 0, 0.4)', border: '1px solid var(--color-primary-darkest)', overflow: 'hidden',
-        }}>
-          <NftImage src={collIcon} mode="tile" />
-        </div>
-        <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', wordBreak: 'break-all', width: '100%' }}>
-          {collSymbol}
-        </div>
-        {collName && collName !== collSymbol && (
-          <div style={{ color: 'var(--color-primary-darker)', fontSize: 'calc(var(--font-size-base) * 0.75)', textAlign: 'center' }}>
-            {collName}
-          </div>
-        )}
-        {subtitle && (
-          <div style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary-darker)' }}>
-            {subtitle}
-          </div>
-        )}
-        {!isInitialized && (
-          <span style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary)', opacity: 0.7 }}>Not initialized</span>
-        )}
-        {state?.paused && (
-          <span style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary)', opacity: 0.7 }}>Paused</span>
-        )}
-      </div>
+      />
     )
   }
 
@@ -1752,18 +1706,9 @@ export default function NftPanel({ user, isMobile }) {
       // Level 1: Collection tiles
       const contractIds = Object.keys(tilesCollectionData)
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          {/* Breadcrumb */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)' }}>
-            <span style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>All Collections</span>
-            <span style={{ marginLeft: 'auto' }}>{contractIds.length} collection{contractIds.length !== 1 ? 's' : ''}</span>
-          </div>
-          {/* Grid */}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-            gap: '12px',
-          }}>
+        <div className="col gap-2">
+          <Breadcrumb path={[{ label: 'All collections' }]} end={countLabel(contractIds.length, 'collection')} />
+          <CardGrid>
             {contractIds.map((contractId) => {
               const data = tilesCollectionData[contractId]
               return (
@@ -1775,7 +1720,7 @@ export default function NftPanel({ user, isMobile }) {
                 />
               )
             })}
-          </div>
+          </CardGrid>
         </div>
       )
     }
@@ -1812,63 +1757,28 @@ export default function NftPanel({ user, isMobile }) {
     const getNftDisplayName = (n) => nftNames[`${n.contractId}:${n.tokenId}`] || n.tokenId
 
     const renderNftTile = (n) => {
-      const imgSrc = nftImageUrls[`${n.contractId}:${n.tokenId}`] || (baseUri ? `${baseUri}${n.tokenId}` : null)
-      const displayName = getNftDisplayName(n)
+      const key = `${n.contractId}:${n.tokenId}`
       return (
-        <div
-          key={`${n.contractId}-${n.tokenId}`}
-          onClick={() => handleNftDetailClick(n)}
-          style={{
-            position: 'relative',
-            border: '1px solid var(--color-primary-darkest)',
-            padding: '10px',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            gap: '8px',
-            transition: 'border-color 0.15s',
-            background: 'rgba(0, 0, 0, 0.2)',
-          }}
-          onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary)' }}
-          onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary-darkest)' }}
-        >
-          <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 2 }}>
+        <NftCard
+          key={key}
+          image={nftImageUrls[key] || (baseUri ? `${baseUri}${n.tokenId}` : null)}
+          title={getNftDisplayName(n)}
+          note={nftNames[key] && n.tokenId}
+          left={n.isUnique ? 'Unique' : `${n.balance}/${n.maxSupply || n.supply}`}
+          right={n.symbol}
+          flags={[n.soulbound && 'Soulbound']}
+          actions={
             <TokenActionMenu items={[
-              { label: 'Send', icon: faPaperPlane, onClick: () => handleSendClick(n.contractId, n.tokenId, n.balance, n.isUnique), disabled: n.paused || n.soulbound },
-              ...(!n.isUnique ? [{ label: 'Distribute', icon: faBoxesStacked, onClick: () => handleDistributeClick(n.contractId, n.tokenId, n.balance), disabled: n.paused || n.soulbound }] : []),
-              { label: 'Burn', icon: faFire, onClick: () => handleBurnClick(n.contractId, n.tokenId, n.balance, n.isUnique), disabled: n.paused },
-              { label: 'Approve Operator', icon: faHandshake, onClick: () => handleApprovalClick(n.contractId) },
-              { label: 'Approve Token', icon: faKey, onClick: () => handleTokenApproveClick(n.contractId, n.tokenId, n.balance, n.isUnique) },
-              { label: 'History', icon: faClockRotateLeft, onClick: () => handleHistoryClick(n.contractId) },
-            ]} />
-          </div>
-          <div style={{
-            width: '100%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center',
-            background: 'rgba(0, 0, 0, 0.4)', border: '1px solid var(--color-primary-darkest)', overflow: 'hidden',
-          }}>
-            <NftImage src={imgSrc} mode="tile" />
-          </div>
-          <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={displayName}>
-            {displayName}
-          </div>
-          {nftNames[`${n.contractId}:${n.tokenId}`] && (
-            <div style={{ color: 'var(--color-primary)', fontSize: 'calc(var(--font-size-base) * 0.75)', textAlign: 'center', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={n.tokenId}>
-              {n.tokenId}
-            </div>
-          )}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', fontSize: 'calc(var(--font-size-base) * 0.75)' }}>
-            <span style={{ color: 'var(--color-primary-lightest)' }}>
-              {n.isUnique ? 'Unique' : `Editioned (${n.balance}/${n.maxSupply || n.supply})`}
-            </span>
-            <span style={{ color: 'var(--color-primary-lightest)' }}>
-              {n.symbol}
-            </span>
-          </div>
-          {n.soulbound && (
-            <span style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary)', opacity: 0.7 }}>Soulbound</span>
-          )}
-        </div>
+            { label: 'Send', icon: faPaperPlane, onClick: () => handleSendClick(n.contractId, n.tokenId, n.balance, n.isUnique), disabled: n.paused || n.soulbound },
+            ...(!n.isUnique ? [{ label: 'Distribute', icon: faBoxesStacked, onClick: () => handleDistributeClick(n.contractId, n.tokenId, n.balance), disabled: n.paused || n.soulbound }] : []),
+            { label: 'Burn', icon: faFire, onClick: () => handleBurnClick(n.contractId, n.tokenId, n.balance, n.isUnique), disabled: n.paused },
+            { label: 'Approve Operator', icon: faHandshake, onClick: () => handleApprovalClick(n.contractId) },
+            { label: 'Approve Token', icon: faKey, onClick: () => handleTokenApproveClick(n.contractId, n.tokenId, n.balance, n.isUnique) },
+            { label: 'History', icon: faClockRotateLeft, onClick: () => handleHistoryClick(n.contractId) },
+          ]} />
+          }
+          onClick={() => handleNftDetailClick(n)}
+        />
       )
     }
 
@@ -1880,56 +1790,32 @@ export default function NftPanel({ user, isMobile }) {
       return (
         <>
           {totalPages > 1 && <PageSelector page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} onPageChange={(p) => setPage(pgKey, p)} />}
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-            gap: '12px',
-          }}>
-            {visible.map(renderNftTile)}
-          </div>
+          <CardGrid>{visible.map(renderNftTile)}</CardGrid>
           {totalPages > 1 && <PageSelector page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} onPageChange={(p) => setPage(pgKey, p)} />}
         </>
       )
     }
 
-    const backBtn = (onClick) => (
-      <span
-        onClick={onClick}
-        style={{
-          cursor: 'pointer', color: 'var(--color-primary)', display: 'flex', alignItems: 'center',
-          gap: '4px', padding: '2px 6px', border: '1px solid var(--color-primary-darkest)',
-          transition: 'border-color 0.15s',
-        }}
-        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary)' }}
-        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary-darkest)' }}
-      >
-        <FontAwesomeIcon icon={faArrowLeft} style={{ fontSize: '0.7em' }} />
-      </span>
-    )
+    const allCollections = {
+      label: 'All collections',
+      onClick: () => {
+        setTilesSelectedCollection(null)
+        setTilesSelectedTemplate(null)
+      },
+    }
 
     // ── Level 3: NFTs inside a template group ──
     if (tilesSelectedTemplate) {
       const children = groups[tilesSelectedTemplate] || []
       const tplName = nftNames[`${contractId}:${tilesSelectedTemplate}`] || tilesSelectedTemplate
       return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--font-size-base)' }}>
-            {backBtn(() => setTilesSelectedTemplate(null))}
-            <span onClick={() => { setTilesSelectedCollection(null); setTilesSelectedTemplate(null) }} style={{ color: 'var(--color-primary-darker)', cursor: 'pointer' }}>
-              All Collections
-            </span>
-            <FontAwesomeIcon icon={faChevronRight} style={{ fontSize: '0.55em', color: 'var(--color-primary-darkest)' }} />
-            <span onClick={() => setTilesSelectedTemplate(null)} style={{ color: 'var(--color-primary-darker)', cursor: 'pointer' }}>
-              {symbol}
-            </span>
-            <FontAwesomeIcon icon={faChevronRight} style={{ fontSize: '0.55em', color: 'var(--color-primary-darkest)' }} />
-            <span style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>{tplName}</span>
-            <span style={{ marginLeft: 'auto', color: 'var(--color-primary-darker)' }}>
-              {children.length} NFT{children.length !== 1 ? 's' : ''}
-            </span>
-          </div>
+        <div className="col gap-2">
+          <Breadcrumb
+            path={[allCollections, { label: symbol, onClick: () => setTilesSelectedTemplate(null) }, { label: tplName }]}
+            end={countLabel(children.length, 'NFT')}
+          />
           {children.length === 0
-            ? <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No NFTs in this group.</p>
+            ? <p className="dim">No NFTs in this group.</p>
             : renderTileGrid(children, `tile-tpl-${contractId}:${tilesSelectedTemplate}`)
           }
         </div>
@@ -1955,23 +1841,10 @@ export default function NftPanel({ user, isMobile }) {
     const visibleCount = nfts.length
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {/* Breadcrumb */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: 'var(--font-size-base)' }}>
-          {backBtn(() => { setTilesSelectedCollection(null); setTilesSelectedTemplate(null) })}
-          <span onClick={() => { setTilesSelectedCollection(null); setTilesSelectedTemplate(null) }} style={{ color: 'var(--color-primary-darker)', cursor: 'pointer' }}>
-            All Collections
-          </span>
-          <FontAwesomeIcon icon={faChevronRight} style={{ fontSize: '0.55em', color: 'var(--color-primary-darkest)' }} />
-          <span style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>
-            {symbol}
-          </span>
-          <span style={{ marginLeft: 'auto', color: 'var(--color-primary-darker)' }}>
-            {visibleCount} NFT{visibleCount !== 1 ? 's' : ''}
-          </span>
-        </div>
+      <div className="col gap-2">
+        <Breadcrumb path={[allCollections, { label: symbol }]} end={countLabel(visibleCount, 'NFT')} />
         {visibleCount === 0 ? (
-          <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No NFTs in this collection.</p>
+          <p className="dim">No NFTs in this collection.</p>
         ) : (() => {
           const page = getPage(`tile-l2-${contractId}`)
           const total = allItems.length
@@ -1980,65 +1853,29 @@ export default function NftPanel({ user, isMobile }) {
           return (
             <>
               {totalPages > 1 && <PageSelector page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} onPageChange={(p) => setPage(`tile-l2-${contractId}`, p)} />}
-              <div style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))',
-                gap: '12px',
-              }}>
+              <CardGrid>
                 {visible.map((item) => {
                   if (item.type === 'group') {
                     return (
-                      <div
+                      <NftCard
                         key={`grp-${item.tplId}`}
-                        onClick={() => setTilesSelectedTemplate(item.tplId)}
-                        style={{
-                          position: 'relative',
-                          border: '1px solid var(--color-primary-darkest)',
-                          padding: '10px',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          gap: '8px',
-                          transition: 'border-color 0.15s',
-                          background: 'rgba(0, 0, 0, 0.2)',
-                        }}
-                        onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary)' }}
-                        onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary-darkest)' }}
-                      >
-                        <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 2 }}>
+                        image={item.tplImgSrc}
+                        stack={item.children.length}
+                        title={item.tplName}
+                        left={countLabel(item.children.length, 'NFT')}
+                        actions={
                           <TokenActionMenu items={[
                             { label: 'Batch Transfer', icon: faBoxesStacked, onClick: () => handleBatchTransferClick(contractId, item.children) },
                             { label: 'Batch Burn', icon: faLayerGroup, onClick: () => handleBurnBatchClick(contractId, item.children) },
                           ]} />
-                        </div>
-                        <div style={{
-                          position: 'absolute', top: '6px', left: '6px', zIndex: 2,
-                          background: 'rgba(0, 0, 0, 0.7)', padding: '2px 6px',
-                          fontSize: 'calc(var(--font-size-base) * 0.7)', color: 'var(--color-primary)',
-                          display: 'flex', alignItems: 'center', gap: '4px',
-                        }}>
-                          <FontAwesomeIcon icon={faFolder} style={{ fontSize: '0.7em' }} />
-                          {item.children.length}
-                        </div>
-                        <div style={{
-                          width: '100%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                          background: 'rgba(0, 0, 0, 0.4)', border: '1px solid var(--color-primary-darkest)', overflow: 'hidden',
-                        }}>
-                          <NftImage src={item.tplImgSrc} mode="tile" />
-                        </div>
-                        <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', wordBreak: 'break-all', width: '100%' }}>
-                          {item.tplName}
-                        </div>
-                        <div style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary-lightest)' }}>
-                          {item.children.length} NFT{item.children.length !== 1 ? 's' : ''}
-                        </div>
-                      </div>
+                        }
+                        onClick={() => setTilesSelectedTemplate(item.tplId)}
+                      />
                     )
                   }
                   return renderNftTile(item.nft)
                 })}
-              </div>
+              </CardGrid>
               {totalPages > 1 && <PageSelector page={page} totalPages={totalPages} total={total} pageSize={PAGE_SIZE} onPageChange={(p) => setPage(`tile-l2-${contractId}`, p)} />}
             </>
           )
@@ -2048,180 +1885,40 @@ export default function NftPanel({ user, isMobile }) {
   }
 
   const renderYourNftsTab = () => {
-    if (!user) return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>Log in to see your NFTs.</p>
+    if (!user) return <p className="dim">Log in to see your NFTs.</p>
     if (loading || loadingNfts) {
-      return (
-        <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>
-          <FontAwesomeIcon icon={faSpinner} spin style={{ marginRight: '6px' }} />
-          Loading NFTs...
-        </p>
-      )
+      return <Loading>Loading NFTs...</Loading>
     }
     if (userNfts.length === 0) {
-      return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No NFTs found.</p>
+      return <p className="dim">No NFTs found.</p>
     }
 
     const hasActiveFilters = filterCollection || filterType || filterMinter || filterMintDate || filterReceivedDate
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        {/* Toolbar: Filter + View toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button
-            onClick={() => setShowFilters((v) => !v)}
-            style={{
-              ...tabStyle(showFilters),
-              flex: 'none',
-              padding: '0.4em 0.8em',
-              position: 'relative',
-            }}
-          >
-            <FontAwesomeIcon icon={faFilter} style={{ fontSize: '0.75em' }} />
-            <span>Filter</span>
-            {hasActiveFilters && (
-              <span style={{
-                position: 'absolute', top: '-4px', right: '-4px',
-                width: '8px', height: '8px', borderRadius: '50%',
-                background: 'var(--color-primary)',
-              }} />
-            )}
-          </button>
-          {hasActiveFilters && (
-            <span
-              onClick={() => { setFilterCollection(''); setFilterType(''); setFilterMinter(''); setFilterMintDate(''); setFilterReceivedDate('') }}
-              style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', cursor: 'pointer', userSelect: 'none' }}
-            >
-              Clear filters
-            </span>
-          )}
-          <input
-            type="text"
-            value={searchQuery}
-            onInput={(e) => { setSearchQuery(e.target.value); setPageIndexes({}) }}
-            placeholder="Search token ID..."
-            style={{
-              flex: '1 1 120px', maxWidth: '220px', padding: '0.35em 0.6em',
-              background: 'transparent', border: '1px solid var(--color-primary-darkest)',
-              color: 'var(--color-primary-lightest)', fontSize: 'var(--font-size-base)',
-              fontFamily: 'var(--font-family-base)', outline: 'none',
-            }}
-          />
-          <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)' }}>
-              {filteredSortedNfts.length}{filteredSortedNfts.length !== userNfts.length ? ` / ${userNfts.length}` : ''} NFTs
-            </span>
-            {/* View mode toggle */}
-            <span style={{ display: 'flex', border: '1px solid var(--color-primary-darkest)' }}>
-              <span
-                onClick={() => setNftViewMode('tiles')}
-                style={{
-                  padding: '4px 8px', cursor: 'pointer',
-                  background: nftViewMode === 'tiles' ? 'var(--color-primary-darker)' : 'transparent',
-                  color: nftViewMode === 'tiles' ? 'black' : 'var(--color-primary-darker)',
-                  display: 'flex', alignItems: 'center',
-                }}
-                title="Tiles view"
-              >
-                <FontAwesomeIcon icon={faGrip} style={{ fontSize: '0.85em' }} />
-              </span>
-              <span
-                onClick={() => { setNftViewMode('table'); setTilesSelectedCollection(null); setTilesSelectedTemplate(null) }}
-                style={{
-                  padding: '4px 8px', cursor: 'pointer',
-                  background: nftViewMode === 'table' ? 'var(--color-primary-darker)' : 'transparent',
-                  color: nftViewMode === 'table' ? 'black' : 'var(--color-primary-darker)',
-                  display: 'flex', alignItems: 'center',
-                  borderLeft: '1px solid var(--color-primary-darkest)',
-                }}
-                title="Table view"
-              >
-                <FontAwesomeIcon icon={faList} style={{ fontSize: '0.85em' }} />
-              </span>
-            </span>
-          </span>
-        </div>
-
-        {/* Filter bar */}
+      <div className="col gap-1">
+        <ListToolbar
+          search={searchQuery}
+          onSearch={(text) => { setSearchQuery(text); setPageIndexes({}) }}
+          filtersOpen={showFilters}
+          onToggleFilters={() => setShowFilters((open) => !open)}
+          hasFilters={Boolean(hasActiveFilters)}
+          onClearFilters={() => { setFilterCollection(''); setFilterType(''); setFilterMinter(''); setFilterMintDate(''); setFilterReceivedDate('') }}
+          count={`${filteredSortedNfts.length}${filteredSortedNfts.length !== userNfts.length ? ` / ${userNfts.length}` : ''} NFTs`}
+          view={nftViewMode}
+          onView={(view) => {
+            setNftViewMode(view)
+            if (view === 'table') { setTilesSelectedCollection(null); setTilesSelectedTemplate(null) }
+          }}
+        />
         {showFilters && (
-          <div style={{
-            display: 'flex', flexWrap: 'wrap', gap: '0.5rem', padding: '0.5rem',
-            border: '1px solid var(--color-primary-darkest)', alignItems: 'center',
-          }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '120px', flex: 1 }}>
-              <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lightest)' }}>Collection</span>
-              <NeonListDropdown
-                value={filterCollection}
-                onChange={setFilterCollection}
-                placeholder="All"
-                options={[
-                  { value: '', label: 'All' },
-                  ...uniqueCollections.map(([id, label]) => ({ value: id, label })),
-                ]}
-                buttonStyle={{ padding: '0.4rem 2rem 0.4rem 0.6rem', fontSize: 'var(--font-size-base)' }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '120px', flex: 1 }}>
-              <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lightest)' }}>Type</span>
-              <NeonListDropdown
-                value={filterType}
-                onChange={setFilterType}
-                placeholder="All"
-                options={[
-                  { value: '', label: 'All' },
-                  { value: 'unique', label: 'Unique' },
-                  { value: 'editioned', label: 'Editioned' },
-                ]}
-                buttonStyle={{ padding: '0.4rem 2rem 0.4rem 0.6rem', fontSize: 'var(--font-size-base)' }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '120px', flex: 1 }}>
-              <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lightest)' }}>Minter</span>
-              <NeonListDropdown
-                value={filterMinter}
-                onChange={setFilterMinter}
-                placeholder="All"
-                options={[
-                  { value: '', label: 'All' },
-                  ...uniqueMinters.map((m) => ({ value: m, label: m.replace('hive:', '') })),
-                ]}
-                buttonStyle={{ padding: '0.4rem 2rem 0.4rem 0.6rem', fontSize: 'var(--font-size-base)' }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '120px', flex: 1 }}>
-              <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lightest)' }}>Mint Date</span>
-              <NeonListDropdown
-                value={filterMintDate}
-                onChange={setFilterMintDate}
-                placeholder="All"
-                options={[
-                  { value: '', label: 'All' },
-                  { value: '24h', label: 'Last 24h' },
-                  { value: '7d', label: 'Last 7 days' },
-                  { value: '30d', label: 'Last 30 days' },
-                  { value: '90d', label: 'Last 90 days' },
-                  { value: '1y', label: 'Last year' },
-                ]}
-                buttonStyle={{ padding: '0.4rem 2rem 0.4rem 0.6rem', fontSize: 'var(--font-size-base)' }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '120px', flex: 1 }}>
-              <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lightest)' }}>Received</span>
-              <NeonListDropdown
-                value={filterReceivedDate}
-                onChange={setFilterReceivedDate}
-                placeholder="All"
-                options={[
-                  { value: '', label: 'All' },
-                  { value: '24h', label: 'Last 24h' },
-                  { value: '7d', label: 'Last 7 days' },
-                  { value: '30d', label: 'Last 30 days' },
-                  { value: '90d', label: 'Last 90 days' },
-                  { value: '1y', label: 'Last year' },
-                ]}
-                buttonStyle={{ padding: '0.4rem 2rem 0.4rem 0.6rem', fontSize: 'var(--font-size-base)' }}
-              />
-            </div>
-          </div>
+          <FilterBar>
+            <FilterSelect label="Collection" value={filterCollection} onChange={setFilterCollection} options={uniqueCollections.map(([value, label]) => ({ value, label }))} />
+            <FilterSelect label="Type" value={filterType} onChange={setFilterType} options={TYPE_OPTIONS} />
+            <FilterSelect label="Minter" value={filterMinter} onChange={setFilterMinter} options={uniqueMinters.map((m) => ({ value: m, label: m.replace('hive:', '') }))} />
+            <FilterSelect label="Mint date" value={filterMintDate} onChange={setFilterMintDate} options={DATE_OPTIONS} />
+            <FilterSelect label="Received" value={filterReceivedDate} onChange={setFilterReceivedDate} options={DATE_OPTIONS} />
+          </FilterBar>
         )}
 
         {nftViewMode === 'tiles' ? renderTilesView() : (
@@ -2248,21 +1945,21 @@ export default function NftPanel({ user, isMobile }) {
                   cells: [
                     {
                       content: (
-                        <span style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingLeft: indent ? '1.2rem' : 0 }}>
+                        <span className="flex items-center gap-1" style={{ paddingLeft: indent ? '1.2rem' : 0 }}>
                           <NftImage contractId={n.contractId} tokenId={n.tokenId} nftImageUrls={nftImageUrls} baseUri={collectionStates[n.contractId]?.baseUri} mode="avatar" />
                           {n.tokenId}
-                          {!n.isUnique && n.balance > 0 && <span style={{ color: 'var(--color-primary-darker)', fontSize: 'var(--font-size-base)' }}>({n.balance})</span>}
+                          {!n.isUnique && n.balance > 0 && <span className="dim">({n.balance})</span>}
                         </span>
                       ),
-                      style: indent ? { color: 'var(--color-primary-darker)' } : {},
+                      style: indent ? { color: 'var(--dim)' } : {},
                     },
                     {
                       content: n.templateId && n.tokenId !== n.templateId ? 'Inherited' : 'Own',
-                      style: { color: n.templateId && n.tokenId !== n.templateId ? 'var(--color-primary-darker)' : 'var(--color-primary)' },
+                      style: { color: n.templateId && n.tokenId !== n.templateId ? 'var(--dim)' : 'var(--accent)' },
                     },
                     {
                       content: n.soulbound ? 'Yes' : 'No',
-                      style: { color: n.soulbound ? 'var(--color-primary)' : 'var(--color-primary-darker)' },
+                      style: { color: n.soulbound ? 'var(--accent)' : 'var(--dim)' },
                     },
                     {
                       content: (
@@ -2294,23 +1991,23 @@ export default function NftPanel({ user, isMobile }) {
                     cells: [
                       {
                         content: (
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
+                          <span className="flex items-center gap-1 pointer">
                             <span onClick={() => setExpandedGroups((prev) => ({ ...prev, [collKey]: !(prev[collKey] !== false) }))}>
-                              <FontAwesomeIcon icon={isCollExp ? faChevronDown : faChevronRight} style={{ fontSize: '0.65rem', width: '10px' }} />
+                              <FontAwesomeIcon icon={isCollExp ? faChevronDown : faChevronRight} style={{ width: '10px' }} />
                             </span>
                             {collIconUrl && <NftImage src={collIconUrl} mode="avatar" />}
-                            <span onClick={() => handleCollectionInfoClick(contractId)} style={{ cursor: 'pointer', fontWeight: 700 }}>
+                            <span onClick={() => handleCollectionInfoClick(contractId)} className="pointer bright">
                               {collSymbol}
                             </span>
-                            <span style={{ color: 'var(--color-primary-darker)', fontWeight: 400 }}>
+                            <span className="dim">
                               {collName !== collSymbol ? collName : ''}
                             </span>
-                            <span style={{ color: 'var(--color-primary-darker)', fontSize: 'var(--font-size-base)' }}>({nfts.length})</span>
+                            <span className="dim">({nfts.length})</span>
                           </span>
                         ),
-                        style: { color: nfts[0]?.paused ? 'var(--color-primary-darker)' : 'var(--color-primary)' },
+                        style: { color: nfts[0]?.paused ? 'var(--dim)' : 'var(--accent)' },
+                        colSpan: 4,
                       },
-                      '', '', '',
                     ],
                   })
 
@@ -2343,18 +2040,18 @@ export default function NftPanel({ user, isMobile }) {
                       cells: [
                         {
                           content: (
-                            <span onClick={() => setExpandedGroups((prev) => ({ ...prev, [gk]: !prev[gk] }))} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', paddingLeft: '1.2rem' }}>
+                            <span onClick={() => setExpandedGroups((prev) => ({ ...prev, [gk]: !prev[gk] }))} className="flex items-center gap-1 pointer" style={{ paddingLeft: '1.2rem' }}>
                               <NftImage contractId={contractId} tokenId={group.template.tokenId} nftImageUrls={nftImageUrls} baseUri={state?.baseUri} mode="avatar" />
-                              <FontAwesomeIcon icon={isExp ? faChevronDown : faChevronRight} style={{ fontSize: '0.65rem', width: '10px' }} />
+                              <FontAwesomeIcon icon={isExp ? faChevronDown : faChevronRight} style={{ width: '10px' }} />
                               {group.template.tokenId}
-                              <span style={{ color: 'var(--color-primary-darker)', fontSize: 'var(--font-size-base)' }}>({totalCount})</span>
+                              <span className="dim">({totalCount})</span>
                             </span>
                           ),
                         },
-                        { content: 'Own', style: { color: 'var(--color-primary)' } },
+                        { content: 'Own', style: { color: 'var(--accent)' } },
                         {
                           content: group.template.soulbound ? 'Yes' : 'No',
-                          style: { color: group.template.soulbound ? 'var(--color-primary)' : 'var(--color-primary-darker)' },
+                          style: { color: group.template.soulbound ? 'var(--accent)' : 'var(--dim)' },
                         },
                         {
                           content: (
@@ -2402,14 +2099,9 @@ export default function NftPanel({ user, isMobile }) {
   }
 
   const renderYourCollectionsTab = () => {
-    if (!user) return <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>Log in to see your NFT collections.</p>
+    if (!user) return <p className="dim">Log in to see your NFT collections.</p>
     if (loading || loadingNfts) {
-      return (
-        <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>
-          <FontAwesomeIcon icon={faSpinner} spin style={{ marginRight: '6px' }} />
-          Loading collections...
-        </p>
-      )
+      return <Loading>Loading collections...</Loading>
     }
 
     const ownedCollections = userCollections.filter((c) => {
@@ -2464,21 +2156,21 @@ export default function NftPanel({ user, isMobile }) {
       cells: [
         {
           content: (
-            <span style={{ display: 'flex', alignItems: 'center', gap: '6px', paddingLeft: indent ? '1.2rem' : 0 }}>
+            <span className="flex items-center gap-1" style={{ paddingLeft: indent ? '1.2rem' : 0 }}>
               <NftImage contractId={m.contractId} tokenId={m.tokenId} nftImageUrls={nftImageUrls} baseUri={collectionStates[m.contractId]?.baseUri} mode="avatar" />
               {m.tokenId}
-              {!m.isUnique && m.supply > 0 && <span style={{ color: 'var(--color-primary-darker)', fontSize: 'var(--font-size-base)' }}>({m.supply})</span>}
+              {!m.isUnique && m.supply > 0 && <span className="dim">({m.supply})</span>}
             </span>
           ),
-          style: indent ? { color: 'var(--color-primary-darker)' } : {},
+          style: indent ? { color: 'var(--dim)' } : {},
         },
         {
           content: m.templateId && m.tokenId !== m.templateId ? 'Inherited' : 'Own',
-          style: { color: m.templateId && m.tokenId !== m.templateId ? 'var(--color-primary-darker)' : 'var(--color-primary)' },
+          style: { color: m.templateId && m.tokenId !== m.templateId ? 'var(--dim)' : 'var(--accent)' },
         },
         {
           content: m.soulbound ? 'Yes' : 'No',
-          style: { color: m.soulbound ? 'var(--color-primary)' : 'var(--color-primary-darker)' },
+          style: { color: m.soulbound ? 'var(--accent)' : 'var(--dim)' },
         },
         {
           content: (
@@ -2516,26 +2208,26 @@ export default function NftPanel({ user, isMobile }) {
         cells: [
           {
             content: (
-              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <span onClick={() => setExpandedGroups((prev) => ({ ...prev, [collKey]: !(prev[collKey] !== false) }))} style={{ cursor: 'pointer' }}>
-                  <FontAwesomeIcon icon={isCollExp ? faChevronDown : faChevronRight} style={{ fontSize: '0.65rem', width: '10px' }} />
+              <span className="flex items-center gap-1">
+                <span onClick={() => setExpandedGroups((prev) => ({ ...prev, [collKey]: !(prev[collKey] !== false) }))} className="pointer">
+                  <FontAwesomeIcon icon={isCollExp ? faChevronDown : faChevronRight} style={{ width: '10px' }} />
                 </span>
                 {collIcon
                   ? <NftImage src={collIcon} mode="avatar" />
-                  : <FontAwesomeIcon icon={state?.paused ? faPause : faImage} style={{ fontSize: '0.75rem', opacity: state?.paused ? 0.6 : 0.5 }} />
+                  : <FontAwesomeIcon icon={state?.paused ? faPause : faImage} style={{ opacity: state?.paused ? 0.6 : 0.5 }} />
                 }
-                <span onClick={() => handleCollectionInfoClick(contractId)} style={{ cursor: 'pointer', fontWeight: 700 }}>
+                <span onClick={() => handleCollectionInfoClick(contractId)} className="pointer bright">
                   {collSymbol}
                 </span>
-                {collName && collName !== collSymbol && <span style={{ color: 'var(--color-primary-darker)', fontWeight: 400 }}>{collName}</span>}
-                <span style={{ color: 'var(--color-primary-darker)', fontSize: 'var(--font-size-base)' }}>
+                {collName && collName !== collSymbol && <span className="dim">{collName}</span>}
+                <span className="dim">
                   ({mintCount}{isInitialized ? ` / ${tokenCount} tokens` : ''})
                 </span>
               </span>
             ),
-            style: { color: state?.paused ? 'var(--color-primary-darker)' : 'var(--color-primary)' },
+            style: { color: state?.paused ? 'var(--dim)' : 'var(--accent)' },
+            colSpan: 3,
           },
-          '', '',
           { content: collectionActions(contractId) },
         ],
       })
@@ -2543,12 +2235,12 @@ export default function NftPanel({ user, isMobile }) {
       if (!isCollExp) continue
 
       if (!isInitialized) {
-        rows.push({ key: `${collKey}-empty`, cells: [{ content: <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '1.5rem', width: '100%' }}><button onClick={() => handleInitClick(contractId)} style={{ padding: '0.5em 1.2em', background: 'transparent', border: '1px solid var(--color-primary)', color: 'var(--color-primary)', cursor: 'pointer', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)' }}>Initialize</button></div>, colSpan: 4 }] })
+        rows.push({ key: `${collKey}-empty`, cells: [{ content: <div className="flex justify-center items-center p-4 w-full"><Button small onClick={() => handleInitClick(contractId)}>Initialize</Button></div>, colSpan: 4 }] })
         continue
       }
 
       if (mints.length === 0) {
-        rows.push({ key: `${collKey}-empty`, cells: [{ content: <span style={{ paddingLeft: '1.2rem', color: 'var(--color-primary-darker)' }}>No tokens minted yet</span>, colSpan: 4 }] })
+        rows.push({ key: `${collKey}-empty`, cells: [{ content: <span className="dim" style={{ paddingLeft: '1.2rem' }}>No tokens minted yet</span>, colSpan: 4 }] })
         continue
       }
 
@@ -2581,18 +2273,18 @@ export default function NftPanel({ user, isMobile }) {
           cells: [
             {
               content: (
-                <span onClick={() => toggleGroup(groupKey)} style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer', paddingLeft: '1.2rem' }}>
+                <span onClick={() => toggleGroup(groupKey)} className="flex items-center gap-1 pointer" style={{ paddingLeft: '1.2rem' }}>
                   <NftImage contractId={contractId} tokenId={group.template.tokenId} nftImageUrls={nftImageUrls} baseUri={state?.baseUri} mode="avatar" />
-                  <FontAwesomeIcon icon={isExpanded ? faChevronDown : faChevronRight} style={{ fontSize: '0.65rem', width: '10px' }} />
+                  <FontAwesomeIcon icon={isExpanded ? faChevronDown : faChevronRight} style={{ width: '10px' }} />
                   {group.template.tokenId}
-                  <span style={{ color: 'var(--color-primary-darker)', fontSize: 'var(--font-size-base)' }}>({totalCount})</span>
+                  <span className="dim">({totalCount})</span>
                 </span>
               ),
             },
-            { content: 'Own', style: { color: 'var(--color-primary)' } },
+            { content: 'Own', style: { color: 'var(--accent)' } },
             {
               content: group.template.soulbound ? 'Yes' : 'No',
-              style: { color: group.template.soulbound ? 'var(--color-primary)' : 'var(--color-primary-darker)' },
+              style: { color: group.template.soulbound ? 'var(--accent)' : 'var(--dim)' },
             },
             {
               content: (
@@ -2633,139 +2325,49 @@ export default function NftPanel({ user, isMobile }) {
     }
 
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button onClick={handleDeployClick} style={{ ...tabStyle(false), flex: 'none', padding: '0.4em 0.8em' }} title="Create your own NFT contract">
-            <FontAwesomeIcon icon={faRocket} style={{ fontSize: '0.75em' }} />
-            <span>Create</span>
-          </button>
-          <button
-            onClick={() => setShowMintFilters((v) => !v)}
-            style={{
-              ...tabStyle(showMintFilters),
-              flex: 'none',
-              padding: '0.4em 0.8em',
-              position: 'relative',
-            }}
-          >
-            <FontAwesomeIcon icon={faFilter} style={{ fontSize: '0.75em' }} />
-            <span>Filter</span>
-            {hasMintFilters && (
-              <span style={{
-                position: 'absolute', top: '-4px', right: '-4px',
-                width: '8px', height: '8px', borderRadius: '50%',
-                background: 'var(--color-primary)',
-              }} />
-            )}
-          </button>
-          {hasMintFilters && (
-            <span
-              onClick={() => { setMintFilterType(''); setMintFilterSoulbound('') }}
-              style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', cursor: 'pointer', userSelect: 'none' }}
-            >
-              Clear
-            </span>
-          )}
-          <input
-            type="text"
-            value={mintSearchQuery}
-            onInput={(e) => { setMintSearchQuery(e.target.value); setPageIndexes({}) }}
-            placeholder="Search token ID..."
-            style={{
-              flex: '1 1 120px', maxWidth: '220px', padding: '0.35em 0.6em',
-              background: 'transparent', border: '1px solid var(--color-primary-darkest)',
-              color: 'var(--color-primary-lightest)', fontSize: 'var(--font-size-base)',
-              fontFamily: 'var(--font-family-base)', outline: 'none',
-            }}
-          />
-          <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ display: 'flex', border: '1px solid var(--color-primary-darkest)' }}>
-              <span
-                onClick={() => setMintViewMode('tiles')}
-                style={{
-                  padding: '4px 8px', cursor: 'pointer',
-                  background: mintViewMode === 'tiles' ? 'var(--color-primary-darker)' : 'transparent',
-                  color: mintViewMode === 'tiles' ? 'black' : 'var(--color-primary-darker)',
-                  display: 'flex', alignItems: 'center',
-                }}
-                title="Tiles view"
-              >
-                <FontAwesomeIcon icon={faGrip} style={{ fontSize: '0.85em' }} />
-              </span>
-              <span
-                onClick={() => { setMintViewMode('table'); setMintTilesSelectedCollection(null); setMintTilesSelectedTemplate(null) }}
-                style={{
-                  padding: '4px 8px', cursor: 'pointer',
-                  background: mintViewMode === 'table' ? 'var(--color-primary-darker)' : 'transparent',
-                  color: mintViewMode === 'table' ? 'black' : 'var(--color-primary-darker)',
-                  display: 'flex', alignItems: 'center',
-                  borderLeft: '1px solid var(--color-primary-darkest)',
-                }}
-                title="Table view"
-              >
-                <FontAwesomeIcon icon={faList} style={{ fontSize: '0.85em' }} />
-              </span>
-            </span>
-          </span>
-        </div>
+      <div className="col gap-1">
+        <ListToolbar
+          start={<Button small variant="primary" onClick={handleDeployClick} title="Create your own NFT contract">Create</Button>}
+          search={mintSearchQuery}
+          onSearch={(text) => { setMintSearchQuery(text); setPageIndexes({}) }}
+          filtersOpen={showMintFilters}
+          onToggleFilters={() => setShowMintFilters((open) => !open)}
+          hasFilters={Boolean(hasMintFilters)}
+          onClearFilters={() => { setMintFilterType(''); setMintFilterSoulbound('') }}
+          view={mintViewMode}
+          onView={(view) => {
+            setMintViewMode(view)
+            if (view === 'table') { setMintTilesSelectedCollection(null); setMintTilesSelectedTemplate(null) }
+          }}
+        />
         {showMintFilters && (
-          <div style={{
-            display: 'flex', flexWrap: 'wrap', gap: '0.5rem', padding: '0.5rem',
-            border: '1px solid var(--color-primary-darkest)', alignItems: 'center',
-          }}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '120px', flex: 1 }}>
-              <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lightest)' }}>Type</span>
-              <NeonListDropdown
-                value={mintFilterType}
-                onChange={setMintFilterType}
-                placeholder="All"
-                options={[
-                  { value: '', label: 'All' },
-                  { value: 'unique', label: 'Unique' },
-                  { value: 'editioned', label: 'Editioned' },
-                ]}
-                buttonStyle={{ padding: '0.4rem 2rem 0.4rem 0.6rem', fontSize: 'var(--font-size-base)' }}
-              />
-            </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '120px', flex: 1 }}>
-              <span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-lightest)' }}>Soulbound</span>
-              <NeonListDropdown
-                value={mintFilterSoulbound}
-                onChange={setMintFilterSoulbound}
-                placeholder="All"
-                options={[
-                  { value: '', label: 'All' },
-                  { value: 'yes', label: 'Non-transferable' },
-                  { value: 'no', label: 'Transferable' },
-                ]}
-                buttonStyle={{ padding: '0.4rem 2rem 0.4rem 0.6rem', fontSize: 'var(--font-size-base)' }}
-              />
-            </div>
-          </div>
+          <FilterBar>
+            <FilterSelect label="Type" value={mintFilterType} onChange={setMintFilterType} options={TYPE_OPTIONS} />
+            <FilterSelect
+              label="Soulbound"
+              value={mintFilterSoulbound}
+              onChange={setMintFilterSoulbound}
+              options={[{ value: 'yes', label: 'Non-transferable' }, { value: 'no', label: 'Transferable' }]}
+            />
+          </FilterBar>
         )}
         {ownedCollections.length === 0 ? (
-          <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>You haven't created any NFT collections yet.</p>
+          <p className="dim">You haven't created any NFT collections yet.</p>
         ) : mintViewMode === 'tiles' ? (() => {
           const renderMintNftTile = (m) => {
-            const mState = collectionStates[m.contractId] || {}
-            const baseUri = mState.baseUri || ''
-            const imgSrc = nftImageUrls[`${m.contractId}:${m.tokenId}`] || (baseUri ? `${baseUri}${m.tokenId}` : null)
+            const key = `${m.contractId}:${m.tokenId}`
+            const baseUri = collectionStates[m.contractId]?.baseUri
             const isTemplate = m.tokenId === m.templateId
             return (
-              <div
-                key={`${m.contractId}-${m.tokenId}`}
-                onClick={() => handleNftDetailClick(m)}
-                style={{
-                  border: '1px solid var(--color-primary-darkest)',
-                  padding: '10px', cursor: 'pointer',
-                  display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px',
-                  transition: 'border-color 0.15s', background: 'rgba(0, 0, 0, 0.2)',
-                  position: 'relative',
-                }}
-                onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary)' }}
-                onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary-darkest)' }}
-              >
-                <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 2 }}>
+              <NftCard
+                key={key}
+                image={nftImageUrls[key] || (baseUri ? `${baseUri}${m.tokenId}` : null)}
+                title={nftNames[key] || m.tokenId}
+                note={nftNames[key] && m.tokenId}
+                left={m.isUnique ? 'Unique' : `${m.supply}/${m.maxSupply || m.supply}`}
+                right={m.symbol}
+                flags={[m.soulbound && 'Soulbound']}
+                actions={
                   <TokenActionMenu items={[
                     { label: 'Mint', icon: faHammer, onClick: () => handleMintMoreClick(m.contractId, m.tokenId, !m.isUnique), disabled: m.paused || m.isUnique },
                     { label: 'Send', icon: faPaperPlane, onClick: () => handleSendClick(m.contractId, m.tokenId, m.balance || m.supply, m.isUnique), disabled: m.paused || isTemplate },
@@ -2775,41 +2377,18 @@ export default function NftPanel({ user, isMobile }) {
                     { label: 'Set Token URI', icon: faLink, onClick: () => handleSetUriClick(m.contractId) },
                     { label: 'History', icon: faClockRotateLeft, onClick: () => handleHistoryClick(m.contractId) },
                   ]} />
-                </div>
-                <div style={{
-                  width: '100%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                  background: 'rgba(0, 0, 0, 0.4)', border: '1px solid var(--color-primary-darkest)', overflow: 'hidden',
-                }}>
-                  <NftImage src={imgSrc} mode="tile" />
-                </div>
-                {(() => {
-                  const mName = nftNames[`${m.contractId}:${m.tokenId}`]
-                  return (
-                    <>
-                      <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={mName || m.tokenId}>
-                        {mName || m.tokenId}
-                      </div>
-                      {mName && (
-                        <div style={{ color: 'var(--color-primary)', fontSize: 'calc(var(--font-size-base) * 0.75)', textAlign: 'center', width: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={m.tokenId}>
-                          {m.tokenId}
-                        </div>
-                      )}
-                    </>
-                  )
-                })()}
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%', fontSize: 'calc(var(--font-size-base) * 0.75)' }}>
-                  <span style={{ color: 'var(--color-primary-lightest)' }}>
-                    {m.isUnique ? 'Unique' : `Editioned (${m.supply}/${m.maxSupply || m.supply})`}
-                  </span>
-                  <span style={{ color: 'var(--color-primary-lightest)' }}>
-                    {m.symbol}
-                  </span>
-                </div>
-                {m.soulbound && (
-                  <span style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary)', opacity: 0.7 }}>Soulbound</span>
-                )}
-              </div>
+                }
+                onClick={() => handleNftDetailClick(m)}
+              />
             )
+          }
+
+          const allCollections = {
+            label: 'All collections',
+            onClick: () => {
+              setMintTilesSelectedCollection(null)
+              setMintTilesSelectedTemplate(null)
+            },
           }
 
           const renderTileGrid = (items, pgKey) => {
@@ -2820,28 +2399,11 @@ export default function NftPanel({ user, isMobile }) {
             return (
               <>
                 {tp > 1 && <PageSelector page={pg} totalPages={tp} total={tot} pageSize={PAGE_SIZE} onPageChange={(p) => setPage(pgKey, p)} />}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px' }}>
-                  {vis.map(renderMintNftTile)}
-                </div>
+                <CardGrid>{vis.map(renderMintNftTile)}</CardGrid>
                 {tp > 1 && <PageSelector page={pg} totalPages={tp} total={tot} pageSize={PAGE_SIZE} onPageChange={(p) => setPage(pgKey, p)} />}
               </>
             )
           }
-
-          const backBtn = (onClick) => (
-            <span
-              onClick={onClick}
-              style={{
-                cursor: 'pointer', color: 'var(--color-primary)', display: 'flex', alignItems: 'center',
-                gap: '4px', padding: '2px 6px', border: '1px solid var(--color-primary-darkest)',
-                transition: 'border-color 0.15s',
-              }}
-              onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary)' }}
-              onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary-darkest)' }}
-            >
-              <FontAwesomeIcon icon={faArrowLeft} style={{ fontSize: '0.7em' }} />
-            </span>
-          )
 
           // ── Level 3: children of a selected template ──
           if (mintTilesSelectedCollection && mintTilesSelectedTemplate) {
@@ -2854,24 +2416,13 @@ export default function NftPanel({ user, isMobile }) {
             children.sort((a, b) => a.tokenId.localeCompare(b.tokenId, undefined, { numeric: true }))
 
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--font-size-base)' }}>
-                  {backBtn(() => setMintTilesSelectedTemplate(null))}
-                  <span onClick={() => { setMintTilesSelectedCollection(null); setMintTilesSelectedTemplate(null) }} style={{ color: 'var(--color-primary-darker)', cursor: 'pointer' }}>
-                    All Collections
-                  </span>
-                  <FontAwesomeIcon icon={faChevronRight} style={{ fontSize: '0.55em', color: 'var(--color-primary-darkest)' }} />
-                  <span onClick={() => setMintTilesSelectedTemplate(null)} style={{ color: 'var(--color-primary-darker)', cursor: 'pointer' }}>
-                    {collSymbol}
-                  </span>
-                  <FontAwesomeIcon icon={faChevronRight} style={{ fontSize: '0.55em', color: 'var(--color-primary-darkest)' }} />
-                  <span style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>{templateId}</span>
-                  <span style={{ marginLeft: 'auto', color: 'var(--color-primary-darker)' }}>
-                    {children.length} NFT{children.length !== 1 ? 's' : ''}
-                  </span>
-                </div>
+              <div className="col gap-2">
+                <Breadcrumb
+                  path={[allCollections, { label: collSymbol, onClick: () => setMintTilesSelectedTemplate(null) }, { label: templateId }]}
+                  end={countLabel(children.length, 'NFT')}
+                />
                 {children.length === 0
-                  ? <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No child tokens for this template.</p>
+                  ? <p className="dim">No child tokens for this template.</p>
                   : renderTileGrid(children, `mtile-tpl-${contractId}:${templateId}`)
                 }
               </div>
@@ -2884,7 +2435,6 @@ export default function NftPanel({ user, isMobile }) {
             const state = collectionStates[contractId] || {}
             const isInitialized = state.isInit
             const collSymbol = (isInitialized && state.symbol) || '???'
-            const collName = (isInitialized && state.name) || ''
             const mints = mintsByContract[contractId] || []
             const baseUri = state.baseUri || ''
 
@@ -2910,46 +2460,27 @@ export default function NftPanel({ user, isMobile }) {
             const templateEntries = Object.entries(tplGroups)
 
             return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                {/* Breadcrumb */}
-                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--font-size-base)' }}>
-                  {backBtn(() => setMintTilesSelectedCollection(null))}
-                  <span onClick={() => setMintTilesSelectedCollection(null)} style={{ color: 'var(--color-primary-darker)', cursor: 'pointer' }}>
-                    All Collections
-                  </span>
-                  <FontAwesomeIcon icon={faChevronRight} style={{ fontSize: '0.55em', color: 'var(--color-primary-darkest)' }} />
-                  <span style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>
-                    {collSymbol}
-                  </span>
-                  <span style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px' }}><span style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)' }}>Actions</span>{collectionActions(contractId)}</span>
-                </div>
+              <div className="col gap-2">
+                <Breadcrumb path={[allCollections, { label: collSymbol }]} end={collectionActions(contractId)} />
                 {!isInitialized ? (
-                  <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', padding: '2rem' }}><button onClick={() => handleInitClick(contractId)} style={{ padding: '0.5em 1.2em', background: 'transparent', border: '1px solid var(--color-primary)', color: 'var(--color-primary)', cursor: 'pointer', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)' }}>Initialize</button></div>
+                  <div className="flex justify-center items-center p-4"><Button small onClick={() => handleInitClick(contractId)}>Initialize</Button></div>
                 ) : mints.length === 0 ? (
-                  <p style={{ color: 'var(--color-primary-lighter)', padding: '8px 2px' }}>No tokens minted yet.</p>
+                  <p className="dim">No tokens minted yet.</p>
                 ) : (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: '12px' }}>
+                  <CardGrid>
                     {/* Template folder tiles */}
                     {templateEntries.map(([tplId, group]) => {
                       const tplImg = nftImageUrls[`${contractId}:${tplId}`] || (baseUri ? `${baseUri}${tplId}` : null)
                       const childCount = group.children.length
                       return (
-                        <div
+                        <NftCard
                           key={`tpl-${tplId}`}
-                          onClick={() => setMintTilesSelectedTemplate(tplId)}
-                          style={{
-                            border: '1px solid var(--color-primary-darkest)',
-                            padding: '10px', cursor: 'pointer',
-                            display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px',
-                            transition: 'border-color 0.15s', background: 'rgba(0, 0, 0, 0.2)',
-                            position: 'relative',
-                          }}
-                          onMouseEnter={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary)' }}
-                          onMouseLeave={(e) => { e.currentTarget.style.borderColor = 'var(--color-primary-darkest)' }}
-                        >
-                          {group.template && (
-                            <div onClick={(e) => e.stopPropagation()} style={{ position: 'absolute', top: '4px', right: '4px', zIndex: 2 }}>
-                              <TokenActionMenu items={[
+                          image={tplImg}
+                          stack={childCount}
+                          title={tplId}
+                          left={`Template, ${childCount} child${childCount === 1 ? '' : 'ren'}`}
+                          actions={group.template && (
+                            <TokenActionMenu items={[
                                 { label: 'Mint', icon: faHammer, onClick: () => handleMintMoreClick(contractId, tplId, !group.template.isUnique), disabled: group.template.paused },
                                 { label: 'Mint Series', icon: faListOl, onClick: () => handleMintSeriesForTemplate(contractId, tplId), disabled: group.template.paused },
                                 { label: 'Batch Transfer', icon: faBoxesStacked, onClick: () => handleBatchTransferClick(contractId, group.children), disabled: group.template.paused },
@@ -2958,35 +2489,14 @@ export default function NftPanel({ user, isMobile }) {
                                 { label: 'Set Token URI', icon: faLink, onClick: () => handleSetUriClick(contractId) },
                                 { label: 'History', icon: faClockRotateLeft, onClick: () => handleHistoryClick(contractId) },
                               ]} />
-                            </div>
                           )}
-                          <div style={{
-                            position: 'absolute', top: '6px', left: '6px', zIndex: 2,
-                            background: 'rgba(0, 0, 0, 0.7)', padding: '2px 6px',
-                            fontSize: 'calc(var(--font-size-base) * 0.7)', color: 'var(--color-primary)',
-                            display: 'flex', alignItems: 'center', gap: '4px',
-                          }}>
-                            <FontAwesomeIcon icon={faFolder} style={{ fontSize: '0.7em' }} />
-                            {childCount}
-                          </div>
-                          <div style={{
-                            width: '100%', aspectRatio: '1', display: 'flex', alignItems: 'center', justifyContent: 'center',
-                            background: 'rgba(0, 0, 0, 0.4)', border: '1px solid var(--color-primary-darkest)', overflow: 'hidden',
-                          }}>
-                            <NftImage src={tplImg} mode="tile" />
-                          </div>
-                          <div style={{ color: 'var(--color-primary-lightest)', fontWeight: 700, fontSize: 'var(--font-size-base)', textAlign: 'center', wordBreak: 'break-all', width: '100%' }}>
-                            {tplId}
-                          </div>
-                          <div style={{ fontSize: 'calc(var(--font-size-base) * 0.75)', color: 'var(--color-primary-lightest)' }}>
-                            Template · {childCount} child{childCount !== 1 ? 'ren' : ''}
-                          </div>
-                        </div>
+                          onClick={() => setMintTilesSelectedTemplate(tplId)}
+                        />
                       )
                     })}
                     {/* Standalone NFT tiles */}
                     {standalone.map(renderMintNftTile)}
-                  </div>
+                  </CardGrid>
                 )}
               </div>
             )
@@ -2994,12 +2504,9 @@ export default function NftPanel({ user, isMobile }) {
 
           // ── Level 1: collection tiles ──
           return (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)' }}>
-                <span style={{ color: 'var(--color-primary-lightest)', fontWeight: 700 }}>All Collections</span>
-                <span style={{ marginLeft: 'auto' }}>{ownedCollections.length} collection{ownedCollections.length !== 1 ? 's' : ''}</span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
+            <div className="col gap-2">
+              <Breadcrumb path={[{ label: 'All collections' }]} end={countLabel(ownedCollections.length, 'collection')} />
+              <CardGrid>
                 {ownedCollections.map((c) => {
                   const contractId = c.id
                   const mints = mintsByContract[contractId] || []
@@ -3016,7 +2523,7 @@ export default function NftPanel({ user, isMobile }) {
                     />
                   )
                 })}
-              </div>
+              </CardGrid>
             </div>
           )
         })() : (
@@ -3035,22 +2542,16 @@ export default function NftPanel({ user, isMobile }) {
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-      <div style={{ display: 'flex', gap: '8px', marginBottom: '4px' }}>
-        <button className="tabs-button" onClick={() => setActiveTab(TABS.YOUR_NFTS)} style={tabStyle(activeTab === TABS.YOUR_NFTS)}>
-          <FontAwesomeIcon icon={faWallet} style={{ fontSize: '0.75em' }} />
-          <span>Your NFTs</span>
-        </button>
-        <button className="tabs-button" onClick={() => setActiveTab(TABS.YOUR_COLLECTIONS)} style={tabStyle(activeTab === TABS.YOUR_COLLECTIONS)}>
-          <FontAwesomeIcon icon={faHammer} style={{ fontSize: '0.75em' }} />
-          <span>Your Collections</span>
-        </button>
-      </div>
-
-      <div style={{ paddingRight: '12px' }}>
-        {activeTab === TABS.YOUR_NFTS && renderYourNftsTab()}
-        {activeTab === TABS.YOUR_COLLECTIONS && renderYourCollectionsTab()}
-      </div>
+    <div className="col gap-3">
+      <Tabs
+        tabs={[
+          { id: TABS.YOUR_NFTS, label: 'Your NFTs' },
+          { id: TABS.YOUR_COLLECTIONS, label: 'Your Collections' },
+        ]}
+        activeTab={activeTab}
+        onChange={setActiveTab}
+      />
+      {activeTab === TABS.YOUR_NFTS ? renderYourNftsTab() : renderYourCollectionsTab()}
     </div>
   )
 }

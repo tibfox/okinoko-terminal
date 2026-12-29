@@ -23,7 +23,6 @@ export default function GameField(props) {
       return (
         <YugiGameLobby
           gameTypeId={gameTypeId}
-          gameDescription={props?.gameDescription}
           onStartGame={() => setYugiView('game')}
         />
       )

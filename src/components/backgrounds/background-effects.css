@@ -1,12 +1,10 @@
 .background-effect {
-  position: fixed;
+  position: absolute;
   inset: 0;
   pointer-events: none;
   overflow: hidden;
   z-index: 0;
-  background: var(--color-primary-darker);
-  /* Performance optimizations for all effects */
-  will-change: transform;
+    will-change: transform;
   transform: translateZ(0);
   contain: layout style paint;
 }
@@ -15,9 +13,13 @@
   filter: blur(55px); /* softer overall blur without being as heavy as 80px */
   background: radial-gradient(
       circle at 50% 50%,
-      color-mix(in srgb, var(--color-primary-darker) 20%, #000000),
-      color-mix(in srgb, var(--color-primary-darker) 1%, #000000) 65%
+      color-mix(in srgb, var(--accent) 20%, var(--bg)),
+      color-mix(in srgb, var(--accent) 1%, var(--bg)) 65%
     );
+}
+
+.background-effect[data-paused='true'] * {
+  animation-play-state: paused !important;
 }
 
 .color-bends__layer {
@@ -37,17 +39,12 @@
   transform: translateZ(0);
   background: radial-gradient(
     circle,
-    color-mix(in srgb, var(--color-primary-darker) var(--bend-intensity, 55%), transparent) 0%,
+    color-mix(in srgb, var(--accent) var(--bend-intensity, 55%), transparent) 0%,
     transparent 55%
   );
   animation: var(--bend-animation, color-bends-orbit-one 12s ease-in-out infinite alternate);
-  /* Performance optimizations */
-  contain: layout style paint;
+    contain: layout style paint;
   content-visibility: auto;
-}
-
-.color-bends--paused .color-bends__layer {
-  animation-play-state: paused !important;
 }
 
 @keyframes color-bends-orbit-one {
@@ -118,184 +115,9 @@
     max-height: none;
   }
 }
-
-/* Letter Glitch */
-.background-effect--letter-glitch {
-  background: radial-gradient(circle at 15% 20%, rgba(0, 255, 213, 0.08), transparent 55%), #03030a;
-  overflow: hidden;
-}
-
-.letter-glitch__grid {
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(0, 255, 213, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(0, 255, 213, 0.05) 1px, transparent 1px);
-  background-size: 120px 120px;
-  opacity: 0.4;
-  /* Performance optimizations */
-  contain: layout style paint;
-  content-visibility: auto;
-}
-
-.letter-glitch__noise {
-  position: absolute;
-  inset: 0;
-  mix-blend-mode: screen;
-  opacity: 0.12;
-  background-image: repeating-linear-gradient(
-      0deg,
-      rgba(255, 0, 153, 0.2) 0px,
-      transparent 2px,
-      rgba(0, 255, 213, 0.2) 4px
-    ),
-    repeating-linear-gradient(
-      90deg,
-      rgba(0, 255, 213, 0.2) 0px,
-      transparent 3px,
-      rgba(255, 0, 153, 0.2) 6px
-    );
-  animation: letter-glitch-noise 6s steps(6) infinite;
-  /* Performance optimizations */
-  will-change: transform;
-  transform: translateZ(0);
-  contain: layout style paint;
-}
-
-.letter-glitch__noise--two {
-  animation-duration: 9s;
-  opacity: 0.08;
-}
-
-.letter-glitch__scanline {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, transparent 0%, rgba(0, 255, 128, 0.05) 50%, transparent 100%);
-  animation: letter-glitch-scan 8s linear infinite;
-  /* Performance optimizations */
-  will-change: transform;
-  transform: translateZ(0);
-  contain: layout style paint;
-}
-
-.letter-glitch__letters {
-  position: absolute;
-  top: 10%;
-  left: 6%;
-  font-size: clamp(2rem, 6vw, 5rem);
-  font-family: 'Share Tech Mono', monospace;
-  color: rgba(0, 255, 213, 0.25);
-  letter-spacing: 0.4em;
-  text-transform: uppercase;
-  text-shadow:
-    0 0 15px rgba(0, 255, 213, 0.6),
-    0 0 30px rgba(255, 0, 171, 0.4);
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  animation: letter-glitch-shift 5s ease-in-out infinite;
-  /* Performance optimizations */
-  will-change: transform;
-  transform: translateZ(0);
-}
-
-.letter-glitch__letters span:nth-child(2) {
-  font-size: clamp(1.25rem, 4vw, 3rem);
-  letter-spacing: 0.5em;
-}
-
-@keyframes letter-glitch-noise {
-  0% {
-    transform: translate(0, 0);
-  }
-  25% {
-    transform: translate(-10px, 5px);
-  }
-  50% {
-    transform: translate(5px, -5px);
-  }
-  75% {
-    transform: translate(-3px, 8px);
-  }
-  100% {
-    transform: translate(0, 0);
-  }
-}
-
-@keyframes letter-glitch-scan {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes letter-glitch-shift {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  40% {
-    transform: translate(-1%, 0.5%);
-  }
-  60% {
-    transform: translate(1%, -0.5%);
-  }
-}
-
-/* Silk */
-.background-effect--silk {
-  background: radial-gradient(circle at 10% 10%, rgba(0, 255, 213, 0.08), transparent 45%), #020205;
-  overflow: hidden;
-  filter: saturate(130%);
-}
-
-.silk__ribbon {
-  position: absolute;
-  width: 120vw;
-  height: 120vw;
-  left: -10vw;
-  background: radial-gradient(circle, rgba(0, 255, 213, 0.65), rgba(0, 0, 0, 0));
-  opacity: 0.35;
-  filter: blur(20px);
-  transform-origin: center;
-  animation: silk-wave 28s ease-in-out infinite;
-  /* Performance optimizations */
-  will-change: transform, opacity;
-  transform: translateZ(0);
-  contain: layout style paint;
-  content-visibility: auto;
-}
-
-.silk__ribbon--two {
-  background: radial-gradient(circle, rgba(0, 198, 255, 0.55), rgba(0, 0, 0, 0));
-  animation-duration: 32s;
-  animation-delay: -6s;
-}
-
-.silk__ribbon--three {
-  background: radial-gradient(circle, rgba(255, 0, 178, 0.45), rgba(0, 0, 0, 0));
-  animation-duration: 24s;
-  animation-delay: -12s;
-}
-
-@keyframes silk-wave {
-  0% {
-    transform: translate(-10%, -5%) scale(0.8) rotate(0deg);
-  }
-  50% {
-    transform: translate(10%, 8%) scale(1.1) rotate(25deg);
-  }
-  100% {
-    transform: translate(-5%, -8%) scale(0.9) rotate(40deg);
-  }
-}
-
 /* Threads */
 .background-effect--threads {
-  /* background: radial-gradient(circle at 50% 50%, var(--color-primary-darker), transparent 40%), #000000; */
-  background:  #000000;
+    background:  var(--bg);
   overflow: hidden;
 }
 
@@ -306,15 +128,12 @@
   left: -10%;
   width: 70vw;
   aspect-ratio: 1 / 1;
-  /* background: radial-gradient(circle, var(--color-primary-darker), transparent 40%); */
-  /* filter: blur(80px); */
-  opacity: 0.6;
-  background:  #000000;
+      opacity: 0.6;
+  background:  var(--bg);
   animation: threads-glow-drift 28s ease-in-out infinite;
   mix-blend-mode: screen;
   pointer-events: none;
-  /* Performance optimizations */
-  will-change: transform, opacity;
+    will-change: transform, opacity;
   transform: translateZ(0);
   contain: layout style paint;
 }
@@ -328,7 +147,7 @@
   background: linear-gradient(
     180deg,
     transparent,
-    color-mix(in srgb, var(--color-primary-darker) var(--strand-intensity, 70%), transparent),
+    color-mix(in srgb, var(--accent) var(--strand-intensity, 70%), transparent),
     transparent
   );
   opacity: var(--strand-opacity, 0.55);
@@ -341,15 +160,8 @@
   animation-direction: var(--strand-direction, alternate);
   will-change: transform;
   transform: translateZ(0);
-  /* Performance optimizations */
-  contain: layout style paint;
+    contain: layout style paint;
 }
-
-.threads--paused .threads__strand {
-  animation-play-state: paused !important;
-}
-
-
 
 @keyframes threads-flow {
   0% {
@@ -377,65 +189,9 @@
   }
 }
 
-/* Dark veil */
-.background-effect--dark-veil {
-  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--color-primary-darkest) 20%, transparent), #010208);
-  overflow: hidden;
-}
-
-.dark-veil__mist,
-.dark-veil__glow,
-.dark-veil__twist {
-  position: absolute;
-  inset: -20%;
-
-  opacity: 0.3;
-  animation: dark-veil-move 40s ease-in-out infinite;
-  /* Performance optimizations */
-  will-change: transform, opacity;
-  transform: translateZ(0);
-  contain: layout style paint;
-  content-visibility: auto;
-}
-
-.dark-veil__mist {
-  background: radial-gradient(circle, color-mix(in srgb, var(--color-primary-darkest) 15%, transparent), rgba(0, 0, 0, 0));
-  filter: blur(80px);
-}
-
-.dark-veil__glow {
-  background: radial-gradient(circle, var(--color-primary-darkest), rgba(0, 0, 0, 0));
-  animation-duration: 10s;
-  filter: blur(80px);
-}
-
-.dark-veil__twist {
-  background: conic-gradient(
-    from 45deg,
-    color-mix(in srgb, var(--color-primary) 15%, transparent),
-    rgba(0, 0, 0, 0),
-    rgba(70, 150, 255, 0.18),
-    rgba(0, 0, 0, 0)
-  );
-  filter: blur(120px);
-  animation-duration: 32s;
-}
-
-@keyframes dark-veil-move {
-  0% {
-    transform: translate(-5%, -3%) scale(0.9);
-  }
-  50% {
-    transform: translate(5%, 4%) scale(1.15);
-  }
-  100% {
-    transform: translate(-6%, 2%) scale(0.9);
-  }
-}
-
 /* Faulty terminal */
-.background-effect--faulty-terminal {
-  background: #000000;
+.background-effect--terminal {
+  background: var(--bg);
   overflow: hidden;
    opacity: 0.4;
 }
@@ -444,14 +200,13 @@
   position: absolute;
   inset: 0;
   background-image:
-    linear-gradient(var(--color-primary-darkest) 1px, transparent 1px),
-    linear-gradient(90deg, var(--color-primary-darkest) 1px, transparent 1px);
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 80px 80px;
   opacity: 0.4;
   animation: faulty-grid-flicker 2.8s steps(2) infinite;
   will-change: opacity;
-  /* Performance optimizations */
-  contain: layout style paint;
+    contain: layout style paint;
   content-visibility: auto;
 }
 
@@ -459,12 +214,11 @@
   position: absolute;
   inset: 0;
 
-  background: linear-gradient(180deg, transparent 0%, var(--color-primary-darkest) 15%, transparent 80%);
+  background: linear-gradient(180deg, transparent 0%, var(--line) 15%, transparent 80%);
   animation: faulty-scan 8s linear infinite;
   will-change: transform, opacity;
   transform: translateZ(0);
-  /* Performance optimizations */
-  contain: layout style paint;
+    contain: layout style paint;
 }
 
 .faulty-terminal__noise {
@@ -472,8 +226,8 @@
   inset: 0;
   background: repeating-linear-gradient(
     180deg,
-    var(--color-primary-darkest) 0px,
-    var(--color-primary-darkest) 1px,
+    var(--line) 0px,
+    var(--line) 1px,
     transparent 2px,
     transparent 4px
   );
@@ -482,8 +236,7 @@
   animation: faulty-noise 1.2s steps(3) infinite;
   will-change: transform, opacity;
   transform: translateZ(0);
-  /* Performance optimizations */
-  contain: layout style paint;
+    contain: layout style paint;
 }
 
 @keyframes faulty-grid-flicker {
@@ -494,12 +247,6 @@
   50% {
     opacity: 0.25;
   }
-}
-
-.faulty-terminal--paused .faulty-terminal__grid,
-.faulty-terminal--paused .faulty-terminal__scan,
-.faulty-terminal--paused .faulty-terminal__noise {
-  animation-play-state: paused !important;
 }
 
 @keyframes faulty-scan {
@@ -520,164 +267,9 @@
   }
 }
 
-/* Glitter */
-.glitter-effect {
-  background: #000000;
-  overflow: hidden;
-}
-
-.glitter-layer {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  /* Performance optimizations */
-  contain: layout style paint;
-  content-visibility: auto;
-}
-
-.glitter-particle {
-  position: absolute;
-  pointer-events: none;
-  animation:
-    glitter-drift var(--drift-duration, 30s) linear infinite,
-    var(--sparkle-type, glitter-twinkle) var(--twinkle-duration, 3s) ease-in-out infinite;
-  will-change: opacity, transform;
-  transform: translateZ(0);
-  /* Performance optimizations */
-  contain: layout style paint;
-}
-
-/* Generate shape-specific styles for each particle */
-.glitter-particle::before,
-.glitter-particle::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  background: var(--color-primary);
-}
-
-.glitter-effect.glitter--paused .glitter-particle {
-  animation-play-state: paused !important;
-}
-
-@keyframes glitter-drift {
-  from {
-    transform: translate(0, 0);
-  }
-  to {
-    transform: translate(var(--drift-x, 0), var(--drift-y, 0));
-  }
-}
-
-/* Frequent sparkles - lots of flashes */
-@keyframes glitter-twinkle {
-  0% {
-    opacity: 0.2;
-  }
-  10% {
-    opacity: 1;
-  }
-  20% {
-    opacity: 0.3;
-  }
-  30% {
-    opacity: 0.9;
-  }
-  40% {
-    opacity: 0.4;
-  }
-  50% {
-    opacity: 1;
-  }
-  60% {
-    opacity: 0.3;
-  }
-  70% {
-    opacity: 0.8;
-  }
-  80% {
-    opacity: 0.5;
-  }
-  90% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0.2;
-  }
-}
-
-/* Medium sparkles - fewer flashes */
-@keyframes glitter-twinkle-medium {
-  0% {
-    opacity: 0.3;
-  }
-  25% {
-    opacity: 0.9;
-  }
-  35% {
-    opacity: 0.4;
-  }
-  65% {
-    opacity: 1;
-  }
-  75% {
-    opacity: 0.5;
-  }
-  100% {
-    opacity: 0.3;
-  }
-}
-
-/* Subtle sparkles - occasional flashes */
-@keyframes glitter-twinkle-subtle {
-  0% {
-    opacity: 0.4;
-  }
-  20% {
-    opacity: 0.5;
-  }
-  45% {
-    opacity: 1;
-  }
-  55% {
-    opacity: 0.6;
-  }
-  100% {
-    opacity: 0.4;
-  }
-}
-
-/* Rare sparkles - very occasional flash */
-@keyframes glitter-twinkle-rare {
-  0% {
-    opacity: 0.5;
-  }
-  40% {
-    opacity: 0.6;
-  }
-  50% {
-    opacity: 1;
-  }
-  60% {
-    opacity: 0.5;
-  }
-  100% {
-    opacity: 0.5;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .glitter-particle {
-    animation: none;
-    opacity: 0.7;
-  }
-}
-
 /* Twinkle Grid */
 .background-effect--twinkle-grid {
-  background: #000000;
+  background: var(--bg);
   overflow: hidden;
 }
 
@@ -689,22 +281,20 @@
   grid-template-rows: repeat(45, 1fr);
   gap: 0;
   pointer-events: none;
-  /* Performance optimizations */
-  contain: layout style paint;
+    contain: layout style paint;
   content-visibility: auto;
 }
 
 .twinkle-pixel {
   width: 2px;
   height: 2px;
-  background: var(--color-primary);
+  background: var(--accent);
   opacity: 0;
   margin: auto;
-  box-shadow: 0 0 2px var(--color-primary);
+  box-shadow: 0 0 2px var(--accent);
   will-change: opacity;
   transform: translateZ(0);
-  /* Performance: isolate each pixel's rendering */
-  contain: layout style paint;
+    contain: layout style paint;
 }
 
 .twinkle-pixel:nth-child(3n) {

@@ -1,4 +1,4 @@
-import { createClient, cacheExchange, fetchExchange, subscriptionExchange } from '@urql/preact';
+import { createClient, cacheExchange, fetchExchange } from '@urql/preact'
 // import { createClient as createWSClient } from 'graphql-ws';
 import { getNetworkConfigFromCookie } from '../components/terminal/providers/NetworkTypeProvider.jsx'
 

@@ -1,0 +1,445 @@
+/* --- stage --- */
+
+.game {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.game__status {
+  flex: none;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  background: var(--raise-soft);
+  text-transform: uppercase;
+}
+
+.game__status--mine {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.game__ending {
+  flex: none;
+  padding: 12px;
+  border: 1px solid currentColor;
+  font-size: var(--fs-large);
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.game__ending--win {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.game__ending--loss {
+  color: var(--err);
+  background: var(--err-soft);
+}
+
+.game__ending--draw {
+  color: var(--bright);
+  background: var(--raise);
+}
+
+.game__stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.game__prompt {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+}
+
+.game__prompt > .grow {
+  flex-basis: 220px;
+}
+
+/* --- board: square cells, as large as the stage allows --- */
+
+.board {
+  --gutter: 26px;
+  --cell: min(
+    (100cqw - var(--gutter) * 2) / var(--cols),
+    (100cqh - var(--gutter) * 2) / var(--rows),
+    128px
+  );
+  display: grid;
+  grid-template: var(--gutter) auto var(--gutter) / var(--gutter) auto var(--gutter);
+}
+
+.board__cols,
+.board__rows {
+  display: flex;
+  color: var(--dim);
+  font-size: min(var(--fs-small), calc(var(--cell) * 0.9));
+  line-height: 1;
+}
+
+.board__cols {
+  grid-area: 1 / 2;
+}
+
+.board__rows {
+  grid-area: 2 / 1;
+  flex-direction: column;
+}
+
+.board__cols span,
+.board__rows span {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.board__grid {
+  grid-area: 2 / 2;
+  display: grid;
+  grid-template: repeat(var(--rows), var(--cell)) / repeat(var(--cols), var(--cell));
+  outline: 1px solid var(--accent);
+  outline-offset: 1px;
+  background: var(--well);
+}
+
+.cell {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--bright);
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.cell:not(:disabled):hover {
+  background: var(--raise);
+}
+
+.cell:focus-visible {
+  z-index: 1;
+  outline-offset: -3px;
+}
+
+.piece {
+  position: relative;
+  width: 78%;
+  height: 78%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: max(2px, calc(var(--cell) * 0.06)) solid var(--text);
+  color: var(--text);
+  font-family: 'Press Start 2P', var(--font);
+  font-size: calc(var(--cell) * 0.4);
+  line-height: 1;
+}
+
+.piece--mine {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.board--discs .piece,
+.board--stones .piece {
+  border-radius: 50%;
+}
+
+.board--discs .cell::before {
+  content: '';
+  position: absolute;
+  inset: 11%;
+  border: 1px solid var(--line-soft);
+  border-radius: 50%;
+}
+
+.board--discs .cell:not(:disabled):hover::before {
+  border-color: var(--accent);
+}
+
+/* The latest move is marked, an unsent one blinks. */
+.cell[data-state='last'] {
+  box-shadow: inset 0 0 0 max(1px, calc(var(--cell) * 0.035)) var(--bright);
+}
+
+.cell[data-state='draft'] .piece {
+  border-color: var(--bright);
+  animation: draft 1.1s steps(1) infinite;
+}
+
+.cell[data-state='falling'] .piece {
+  opacity: 0.6;
+}
+
+@keyframes draft {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* Gomoku is played on the crossings: lines run through the middle of a cell. */
+.board--stones .cell {
+  border: 0;
+}
+
+.board--stones .cell::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat,
+    linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat;
+}
+
+.board--stones .piece {
+  width: 84%;
+  height: 84%;
+  background: var(--bg);
+  font-family: var(--font);
+  font-size: calc(var(--cell) * 0.6);
+}
+
+.board--stones .piece--mine {
+  background: var(--accent);
+}
+
+@media (max-width: 899px) {
+  .board {
+    --gutter: 22px;
+  }
+
+  .split--mobile .game {
+    min-height: 420px;
+  }
+}
+
+/* --- arcade games (Goraku) --- */
+
+.lobby {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.lobby__start {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lobby__start > .dropdown {
+  flex: 1 1 220px;
+}
+
+.arcade {
+  height: 100%;
+  min-height: 420px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arcade--pixels {
+  align-items: center;
+}
+
+.arcade__info {
+  flex: none;
+  width: 100%;
+  display: flex;
+  justify-content: space-around;
+  margin: 0;
+  border: 1px solid var(--line);
+  text-align: center;
+}
+
+.arcade__info > div {
+  padding: 4px 8px;
+}
+
+.arcade__info dt {
+  opacity: 0.75;
+  font-size: var(--fs-small);
+}
+
+.arcade__info dd {
+  margin: 0;
+  font-size: var(--fs-large);
+  line-height: 1;
+}
+
+.arcade__info > div:not(.err) dd {
+  color: var(--accent);
+}
+
+.arcade__field {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: var(--well);
+  color: var(--accent);
+  cursor: pointer;
+  user-select: none;
+}
+
+.arcade__field > pre {
+  margin: 0;
+  font-family: 'Press Start 2P', monospace;
+  line-height: 1;
+}
+
+.arcade__stage {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+
+.arcade__canvas {
+  position: relative;
+  width: fit-content;
+  cursor: pointer;
+}
+
+.arcade__canvas > canvas {
+  display: block;
+  box-sizing: content-box;
+  border: 1px solid var(--line);
+  image-rendering: pixelated;
+}
+
+.arcade__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  color: var(--text);
+  text-align: center;
+}
+
+.arcade__overlay :is(h3, p) {
+  margin: 0;
+  font-weight: 400;
+}
+
+.arcade__overlay h3 {
+  font-size: 30px;
+}
+
+.arcade__overlay h3:not(.err) {
+  color: var(--accent);
+}
+
+.arcade__countdown {
+  color: var(--accent);
+  font-size: 72px;
+  line-height: 1;
+}
+
+.arcade__start {
+  padding-top: 10px;
+  color: var(--accent);
+  animation: draft 1.1s steps(1) infinite;
+}
+
+.gamepad {
+  flex: none;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.gamepad button {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  background: var(--raise);
+  color: var(--accent);
+  touch-action: none;
+  user-select: none;
+}
+
+.gamepad button:active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.gamepad__dpad {
+  display: grid;
+  grid-template: repeat(3, 46px) / repeat(3, 46px);
+  grid-template-areas: '. up .' 'left center right' '. down .';
+}
+
+.gamepad__dpad[data-unused='true'] {
+  visibility: hidden;
+}
+
+.gamepad__center {
+  grid-area: center;
+  background: var(--raise);
+}
+
+.gamepad__dpad [data-key='up'] { grid-area: up; }
+.gamepad__dpad [data-key='down'] { grid-area: down; }
+.gamepad__dpad [data-key='left'] { grid-area: left; }
+.gamepad__dpad [data-key='right'] { grid-area: right; }
+
+.gamepad__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.gamepad__actions button {
+  width: 68px;
+  height: 68px;
+}
+
+.dice {
+  display: grid;
+  grid-template: repeat(5, 16px) / repeat(5, 16px);
+  gap: 2px;
+  padding: 12px;
+  border: 2px solid var(--accent);
+  background: var(--raise);
+}
+
+.dice--rolling {
+  box-shadow: 0 0 18px var(--glow);
+}
+
+.dice__dot {
+  background: var(--accent);
+}

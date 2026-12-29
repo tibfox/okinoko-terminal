@@ -1,6 +1,3 @@
-// src/eruda-setup.ts
-import eruda from 'eruda';
-
 import { useState, useEffect, useRef } from 'preact/hooks'
 
 import { Aioha } from '@aioha/aioha'
@@ -13,14 +10,12 @@ import StepExecute from './components/StepExecute/StepExecute.jsx'
 import StepGame from './components/StepGame/StepGame.jsx'
 import { AccountBalanceProvider } from './components/terminal/providers/AccountBalanceProvider.jsx'
 import { GameMoveBeepProvider } from './components/providers/GameMoveBeepProvider.jsx'
-import MonitorTerminal from './components/terminal/SubTerminals/MonitorTerminal.jsx'
-import TransactionsTerminal from './components/terminal/SubTerminals/TransactionsTerminal.jsx'
-import AccountDataTerminal from './components/terminal/SubTerminals/AccountDataTerminal.jsx'
-import { useDeviceBreakpoint } from './hooks/useDeviceBreakpoint.js'
+import { LoginProvider } from './components/common/LoginProvider.jsx'
+import Shell from './components/terminal/Shell.jsx'
 import { useDeepLink, parseDeepLink, DEEP_LINK_CONTRACT_IDS, DEEP_LINK_TYPES } from './hooks/useDeepLink.js'
 import { useNetworkType, NETWORK_TYPES, NETWORK_CONFIGS } from './components/terminal/providers/NetworkTypeProvider.jsx'
 import { getNetworkTypeCookie } from './lib/cookies.js'
-import { useDebugConsole } from './components/DebugConsole.jsx'
+import { PopupProvider } from './popup/PopupProvider.jsx'
 import { safePushState, safeReplaceState } from './lib/navigation.js'
 
 const MAX_PAGE_INDEX = 3
@@ -78,8 +73,11 @@ if (initialNetworkConfig.chainId) {
 }
 
 
+if (import.meta.env.VITE_EXPOSE_ERUDA === 'true') {
+  import('eruda').then(({ default: eruda }) => eruda.init())
+}
+
 export function App() {
-  useDebugConsole()
   const [page, setPage] = useState(() => getInitialPageIndex())
   const [contractId, setContractId] = useState(() => {
     // Auto-select contract based on deep link
@@ -90,15 +88,12 @@ export function App() {
     }
     return ''
   })
-    const [fnName, setFnName] = useState('')
-    const [params, setParams] = useState({})
-  const isMobile = useDeviceBreakpoint()
-  const showDesktopTerminals = isMobile === false
-  const showFooterCredit = isMobile === false
+  const [fnName, setFnName] = useState('')
+  const [params, setParams] = useState({})
   const popNavigationRef = useRef(false)
   const [invalidHash, setInvalidHash] = useState(false)
   const { deepLink, clearDeepLink } = useDeepLink()
-  const { isTestNet, networkType, registerAioha } = useNetworkType()
+  const { networkType, registerAioha } = useNetworkType()
   const previousNetworkRef = useRef(networkType)
 
   // Register aioha instance with the network provider
@@ -115,12 +110,6 @@ export function App() {
     }
   }, [networkType])
 
-    if (import.meta.env.VITE_EXPOSE_ERUDA === 'true') {
-  import('eruda').then((eruda) => {
-    eruda.default.init();
-  });
-}
-
   useEffect(() => {
     if (typeof window === 'undefined') {
       return
@@ -130,6 +119,11 @@ export function App() {
       safeReplaceState({ page }, '', `#p${page}`)
     }
     const handlePopState = (event) => {
+      // A shared link pasted into this tab: start over from it.
+      if (parseDeepLink(window.location.hash)) {
+        window.location.reload()
+        return
+      }
       const nextPage = typeof event.state?.page === 'number' ? event.state.page : null
       if (nextPage === null) {
         setInvalidHash(true)
@@ -155,59 +149,19 @@ export function App() {
     safePushState({ page }, '', `#p${page}`)
   }, [page])
 
-  // simple helper to move between pages safely
-  const nextPage = () => setPage((prev) => clampPageIndex(prev + 1))
-  const prevPage = () => setPage((prev) => clampPageIndex(prev - 1))
+  const selection = { contractId, setContractId, fnName, setFnName, params, setParams, setStep: setPage }
+  const linking = { deepLink, clearDeepLink }
 
   const renderPage = () => {
-    const safePage = invalidHash ? 0 : page
-    switch (safePage) {
-      case 0:
-        return (
-          <StepConnect setStep={setPage}/>
-          
-         
-        )
+    switch (invalidHash ? 0 : page) {
       case 1:
-        return (
-          <StepSelect
-                        contractId={contractId}
-                        setContractId={setContractId}
-                        fnName={fnName}
-                        setFnName={setFnName}
-                        setParams={setParams}
-                        setStep={setPage}
-                        deepLink={deepLink}
-                        clearDeepLink={clearDeepLink}
-                      />
-        )
+        return <StepSelect {...selection} {...linking} />
       case 2:
-        return (
-          <StepExecute
-                        contractId={contractId}
-                        fnName={fnName}
-                        params={params}
-                        setParams={setParams}
-                        setStep={setPage}
-                      />
-        )
+        return <StepExecute {...selection} />
       case 3:
-        return (
-          <StepGame
-                        contractId={contractId}
-                        setContractId={setContractId}
-                        fnName={fnName}
-                        setFnName={setFnName}
-                        params={params}
-                        setParams={setParams}
-                        setStep={setPage}
-                        deepLink={deepLink}
-                        clearDeepLink={clearDeepLink}
-                      />
-        )
-      
+        return <StepGame {...selection} {...linking} />
       default:
-        return null
+        return <StepConnect setStep={setPage} />
     }
   }
 
@@ -215,66 +169,11 @@ export function App() {
     <AiohaProvider aioha={aioha}>
       <AccountBalanceProvider>
         <GameMoveBeepProvider>
-          <>
-            <div className="app-corner-logo" aria-hidden="true">
-              <span className="app-corner-logo__accent">ŌKINOKO</span>
-              <span className="app-corner-logo__muted">TERMINAL</span>
-            </div>
-            {isTestNet && (
-              <div
-                style={{
-                  position: 'fixed',
-                  top: '0.75rem',
-                  left: '50%',
-                  transform: 'translateX(-50%)',
-                  fontSize: '2rem',
-                  fontWeight: 'bold',
-                  color: 'var(--color-primary-lighter)',
-                  textAlign: 'center',
-                  zIndex: 1,
-                  pointerEvents: 'none',
-                }}
-              >
-                You are currently connected to the Magi Test Net
-              </div>
-            )}
-            {showFooterCredit && (
-              <div className="app-footer-credit" aria-hidden="true">
-                <span className="app-footer-credit__accent">Created by</span>
-                <a
-                  className="app-footer-credit__link app-footer-credit__muted"
-                  href="https://ecency.com/@tibfox"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  @tibfox
-                </a>
-                <span className="app-footer-credit__separator">|</span>
-                <span className="app-footer-credit__accent">Powered by</span>
-                  <a
-                  className="app-footer-credit__link app-footer-credit__muted"
-                  href="https://magi.eco"
-                  target="_blank"
-                  rel="noreferrer"
-                >Magi</a>
-                <span className="app-footer-credit__accent">and</span>
-                <a
-                  className="app-footer-credit__link app-footer-credit__muted"
-                  href="https://hive.io"
-                  target="_blank"
-                  rel="noreferrer"
-                >Hive</a>
-              </div>
-            )}
-            {renderPage()}
-            {showDesktopTerminals && (
-              <>
-                <MonitorTerminal />
-                <TransactionsTerminal />
-                <AccountDataTerminal />
-              </>
-            )}
-          </>
+          <LoginProvider>
+            <PopupProvider>
+              <Shell>{renderPage()}</Shell>
+            </PopupProvider>
+          </LoginProvider>
         </GameMoveBeepProvider>
       </AccountBalanceProvider>
     </AiohaProvider>

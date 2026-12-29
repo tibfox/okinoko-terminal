@@ -1,0 +1,57 @@
+/* The wallet dialog ships its own Tailwind build; bring it into the terminal. */
+
+.login-modal {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+}
+
+.login-modal,
+.login-modal :is(button, input, label, span, p, td, th, h3, div) {
+  font-family: var(--font) !important;
+  font-size: var(--fs) !important;
+}
+
+.login-modal :is([class*='rounded']) {
+  border-radius: 0 !important;
+}
+
+.login-modal :is(.bg-white, .dark\:bg-gray-900, .dark\:bg-gray-800, .dark\:bg-gray-700) {
+  background-color: var(--bg) !important;
+  border-color: var(--line-strong) !important;
+  color: var(--text) !important;
+}
+
+.login-modal :is(.text-gray-900, .dark\:text-white, .text-gray-500, .dark\:text-gray-400) {
+  color: var(--bright) !important;
+}
+
+.login-modal [class*='border'] {
+  border-color: var(--line-strong) !important;
+}
+
+.login-modal tr:hover,
+.login-modal button:hover {
+  background-color: var(--raise) !important;
+}
+
+/* The terminal is always dark, whatever the system prefers. */
+.login-modal .dark\:hidden {
+  display: none !important;
+}
+
+.login-modal .hidden.dark\:block {
+  display: block !important;
+}
+
+@media (max-width: 767px) {
+  .login-modal .grid-cols-2 {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+  }
+
+  .login-modal .grid-cols-2 > a {
+    width: 100%;
+    padding: 12px 0;
+  }
+}

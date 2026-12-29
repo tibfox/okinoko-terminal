@@ -1,189 +1,137 @@
 @font-face {
-  font-family: 'PixelLCD';
-  src: url('../src/assets/fonts/pixel_lcd_7.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
+  font-family: 'VT323';
+  src: url('/fonts/vt323-latin-ext.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
 }
 
 @font-face {
-  font-family: 'm5x7';
-  src: url('/fonts/m5x7.ttf') format('truetype');
-  font-weight: normal;
-  font-style: normal;
+  font-family: 'VT323';
+  src: url('/fonts/vt323-latin.woff2') format('woff2');
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* === Base Styles === */
-
-html {
-  font-size: 16px;
-  /* or 1rem baseline */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
-body {
-  font-family: var(--font-family-base);
-  font-size: var(--font-size-base);
-  line-height: var(--line-height-base);
-  /* inherits from html (16px) */
-  margin: 0;
-  padding: 0;
-  display: flex;
-  height: 100vh;
-  overflow: hidden;
-  cursor: crosshair;
-}
-
-/* Ensure m5x7 font is applied everywhere */
-*, *::before, *::after {
-  font-family: inherit;
-}
-
-input, button, select, textarea {
-  font-family: var(--font-family-base);
-}
-
-h1 {
-  font-size: 1.5em;
-  color: var(--color-primary-lighter);
-  /* font-family: 'PixelLCD', sans-serif; */
-  letter-spacing: 0.3em !important;
-}
-
-h2 {
-  font-size: 1.3em;
-  /* text-shadow: 0 0 3px var(--color-primary-lighter); */
-  color: var(--color-primary-lighter);
-}
-
-h3 {
-  font-size: 1.05em;
-  color: var(--color-primary-lighter);
-  letter-spacing: 0.3em !important;
-  text-transform: uppercase;
-  /* font-weight: 600; */
-  line-height: 0.7;
-  margin-top: 0.5em !important;
-  /* smaller top margin */
-  margin-bottom: 0em !important;
-  /* smaller bottom margin */
-  padding: 0 !important;
-  /* optional – ensures no extra padding */
-}
-
-h4 {
-  font-size: 1.05em;
-  text-shadow: 0 0 3px var(--color-primary-lighter);
-  color: var(--color-primary);
-}
-
-h5 {
-  font-size: 1.05em;
-  color: var(--color-primary);
-  margin-left: 1em;
-}
-
-
-a {
-  color: var(--color-primary);
-  /* text-decoration: underline; */
-  cursor: pointer;
-  transition: color 0.2s ease;
-  font-style: italic;
-}
-
-/* === Terminal Container Full Height === */
 html,
 body {
   height: 100%;
   margin: 0;
+}
+
+body {
+  overflow: hidden;
+  background: #14110d;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: var(--fs);
+  line-height: var(--lh);
+  accent-color: var(--accent);
+}
+
+#app {
+  height: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
   padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
+  cursor: pointer;
 }
 
-
-
-/* Neon scrollbar look (Firefox) */
-.neon-scroll {
-  scrollbar-width: thick;
-  scrollbar-color: var(--color-primary-darker) rgba(0, 0, 0, 0.3);
-  overflow-y: auto;
+button:disabled {
+  cursor: not-allowed;
 }
 
-/* Neon scrollbar look (WebKit) */
-.neon-scroll::-webkit-scrollbar {
-  width: 8px;
+table {
+  border-collapse: collapse;
 }
 
-.neon-scroll::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.8);
-  
+h1,
+h2,
+h3,
+h4,
+h5 {
+  margin: 0;
+  font-size: 1em;
+  font-weight: 400;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--bright);
 }
 
-.neon-scroll::-webkit-scrollbar-thumb {
-  background: linear-gradient(180deg, var(--color-primary-darker), rgba(0, 0, 0, 0.3));
-  
+b,
+strong {
+  font-weight: 400;
+  color: var(--bright);
 }
 
-.neon-scroll::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(180deg, var(--color-primary-darker), rgba(0, 0, 0, 0.3));
+p {
+  margin: 0 0 0.6em;
 }
 
-/* Game mode dropdown styling */
-.game-mode-dropdown option {
-  background: black;
-  color: var(--color-primary-lightest);
-  font-size: var(--font-size-base);
-  padding: 8px 12px;
-  border: none;
-  border-radius: 0;
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
 }
 
-.game-mode-dropdown:focus {
-  border-color: var(--color-primary-darker);
+a:hover {
+  color: var(--bright);
 }
 
-/* src/styles/aioha-modal.css - Styles for AiohaModal */
-/* Use .aioha-modal-theme wrapper for consistent styling */
-.aioha-modal-theme .text-gray-900,
-.aioha-modal-theme .dark\:text-white {
-  color: var(--color-primary-lighter) !important;
-  background-color: black !important;
+pre,
+code {
+  font-family: var(--font);
 }
 
-.aioha-modal-theme .bg-white,
-.aioha-modal-theme .dark\:bg-gray-900 {
-  border: 1px solid var(--color-primary-darkest) !important;
-  background-color: black !important;
+::selection {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
-.aioha-modal-theme tr.hover\:bg-gray-50:hover {
-  background-color: black !important;
-  border: none !important;
-  box-shadow: inset 0 0 0 3px var(--color-primary-darkest);
+::placeholder {
+  color: var(--dim);
+  opacity: 1;
 }
 
-.aioha-modal-theme tr.hover\:bg-gray-50 td div {
-  font-size: var(--font-size-base) !important;
+:focus-visible {
+  outline: 2px solid var(--bright);
+  outline-offset: 1px;
 }
 
-/* Aioha modal font size increase */
-.aioha-modal-theme {
-  font-size: 1.5rem !important;
-}
-.aioha-modal-theme button,
-.aioha-modal-theme input,
-.aioha-modal-theme label,
-.aioha-modal-theme span,
-.aioha-modal-theme p,
-.aioha-modal-theme td,
-.aioha-modal-theme th {
-  font-size: 1.5rem !important;
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
 }
 
+.svg-inline--fa {
+  font-size: 0.8em;
+}
 
-.pixel-ttt-font {
-  font-family: 'Press Start 2P', monospace !important;
-  line-height: 1;
-  font-size: calc(3 * 1cqh);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -1,11 +1,10 @@
 import { useState, useMemo, useEffect, useCallback } from 'preact/hooks'
-import { KeyTypes } from '@aioha/aioha'
-import FloatingLabelInput from '../common/FloatingLabelInput.jsx'
-import FormField from '../common/FormField.jsx'
-import NeonSwitch from '../common/NeonSwitch.jsx'
+import TextField from '../ui/TextField.jsx'
+import FormField from '../ui/FormField.jsx'
+import Switch from '../ui/Switch.jsx'
 import NftPropertiesInput from '../common/NftPropertiesInput.jsx'
 import { MAX_TOKEN_ID_LEN, validateTokenId, validateAddress } from '../../lib/nftValidation.js'
-import useTrackedContract from '../../lib/useTrackedContract.js'
+import useContractAction from '../../lib/useContractAction.js'
 
 const CHARS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
 function generateRandomId() {
@@ -16,6 +15,8 @@ function generateRandomId() {
 
 import ADJECTIVES from '../../data/adjectives.json'
 import NOUNS from '../../data/nouns.json'
+import { normalizeReceiver } from '../../lib/tokenFormat.js'
+import Button from '../ui/Button.jsx'
 
 function cryptoRand() {
   return crypto.getRandomValues(new Uint32Array(1))[0] / 0x100000000
@@ -31,14 +32,6 @@ function generateAdjNounId() {
     return `${adj1}${sep}${adj2}${sep}${noun}`
   }
   return `${adj1}${sep}${noun}`
-}
-
-const normalizeReceiver = (val) => {
-  let next = val.replace(/@/g, '')
-  if (!next.startsWith('hive:') && next.trim() !== '') {
-    next = 'hive:' + next.replace(/^hive:/, '').replace(/^:+/, '')
-  }
-  return next
 }
 
 async function checkTokenIdExists(hasuraHttp, contractId, tokenId) {
@@ -65,7 +58,7 @@ async function checkTokenIdExists(hasuraHttp, contractId, tokenId) {
 }
 
 export default function NftMintPopup({ onClose, onSuccess, aioha, user, contractId, collectionInfo, hasuraHttp, initialTokenId, initialEditioned }) {
-  const { callContract } = useTrackedContract(aioha)
+  const { run, busy, error } = useContractAction(aioha)
   const defaultTo = user ? (user.startsWith('hive:') ? user : `hive:${user}`) : 'hive:'
   const [to, setTo] = useState(defaultTo)
   const [tokenId, setTokenId] = useState(initialTokenId || '')
@@ -75,8 +68,6 @@ export default function NftMintPopup({ onClose, onSuccess, aioha, user, contract
   const [soulbound, setSoulbound] = useState(false)
   const [properties, setProperties] = useState('')
   const [propertiesTemplate, setPropertiesTemplate] = useState('')
-  const [isProcessing, setIsProcessing] = useState(false)
-  const [error, setError] = useState(null)
   const [tokenIdTaken, setTokenIdTaken] = useState(!!initialTokenId)
   const [checkingTokenId, setCheckingTokenId] = useState(false)
   const handleRandomId = useCallback(() => {
@@ -165,65 +156,54 @@ export default function NftMintPopup({ onClose, onSuccess, aioha, user, contract
   }, [to, tokenId, isEditioned, parsedAmount, parsedMaxSupply, parsedProperties, tokenIdTaken, mintingExisting, amountExceedsSupply, tokenIdError, addressError, templateError])
 
   const handleMint = async () => {
-    if (!isValid || isProcessing) return
-    setIsProcessing(true)
-    setError(null)
-
-    try {
-      const payload = {
-        to: to.trim(),
-        id: tokenId.trim(),
-        amount: isEditioned ? parsedAmount : 1,
-        data: '',
-      }
-      if (mintingExisting) {
-        // Minting to existing token — only send to, id, amount, data
-      } else if (isEditioned) {
-        if (parsedMaxSupply) payload.maxSupply = parsedMaxSupply
-        if (soulbound) payload.soulbound = true
-        if (parsedProperties) payload.properties = typeof parsedProperties === 'object' ? JSON.stringify(parsedProperties) : parsedProperties
-        if (propertiesTemplate.trim()) payload.propertiesTemplate = propertiesTemplate.trim()
-      } else {
-        payload.maxSupply = 1
-        if (soulbound) payload.soulbound = true
-        if (parsedProperties) payload.properties = typeof parsedProperties === 'object' ? JSON.stringify(parsedProperties) : parsedProperties
-        if (propertiesTemplate.trim()) payload.propertiesTemplate = propertiesTemplate.trim()
-      }
-
-      const res = await callContract(contractId, 'mint', payload, 100000, [], KeyTypes.Active)
-      if (res?.success) {
+    if (!isValid || busy) return
+    const payload = {
+      to: to.trim(),
+      id: tokenId.trim(),
+      amount: isEditioned ? parsedAmount : 1,
+      data: '',
+    }
+    if (mintingExisting) {
+      // Minting to existing token — only send to, id, amount, data
+    } else if (isEditioned) {
+      if (parsedMaxSupply) payload.maxSupply = parsedMaxSupply
+      if (soulbound) payload.soulbound = true
+      if (parsedProperties) payload.properties = typeof parsedProperties === 'object' ? JSON.stringify(parsedProperties) : parsedProperties
+      if (propertiesTemplate.trim()) payload.propertiesTemplate = propertiesTemplate.trim()
+    } else {
+      payload.maxSupply = 1
+      if (soulbound) payload.soulbound = true
+      if (parsedProperties) payload.properties = typeof parsedProperties === 'object' ? JSON.stringify(parsedProperties) : parsedProperties
+      if (propertiesTemplate.trim()) payload.propertiesTemplate = propertiesTemplate.trim()
+    }
+    await run(contractId, 'mint', payload, {
+      rcLimit: 100000,
+      onSuccess: () => {
         onSuccess?.()
         onClose()
-      } else {
-        setError(res?.error || 'Transaction failed')
-      }
-    } catch (err) {
-      setError(err.message || 'Unknown error')
-    } finally {
-      setIsProcessing(false)
-    }
+      },
+    })
   }
 
   const handleReceiverChange = (e) => {
     setTo(normalizeReceiver(e.target.value))
   }
 
-  const canSubmit = isValid && !isProcessing
+  const canSubmit = isValid && !busy
 
   return (
-    <div className="neon-scroll" style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', maxHeight: '60vh', overflowY: 'auto' }}>
+    <div className="form">
       <FormField label="Recipient" mandatory hintText="The Hive username to mint the NFT to.">
         {({ labelText }) => (
           <>
-            <FloatingLabelInput
+            <TextField
               label={labelText}
               type="text"
               value={to}
               onChange={handleReceiverChange}
               placeholder="hive:username"
-              style={{ width: '100%' }}
             />
-            {addressError && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>{addressError}</div>}
+            {addressError && <div className="notice notice--err">{addressError}</div>}
           </>
         )}
       </FormField>
@@ -231,25 +211,25 @@ export default function NftMintPopup({ onClose, onSuccess, aioha, user, contract
       <FormField label="Token ID" mandatory hintText={`A unique identifier for this token (max ${MAX_TOKEN_ID_LEN} chars).`}>
         {({ labelText }) => (
           <>
-            <div style={{ display: 'flex', gap: '0.4rem', alignItems: 'stretch' }}>
-              <FloatingLabelInput label={labelText} type="text" value={tokenId} maxLength={MAX_TOKEN_ID_LEN} onChange={(e) => setTokenId(e.target.value.slice(0, MAX_TOKEN_ID_LEN))} style={{ flex: 1 }} />
-              <button type="button" onClick={handleRandomId} title="Generate random 32-char ID" style={{ border: '1px solid var(--color-primary-darkest)', background: 'transparent', color: 'var(--color-primary)', padding: '0 0.6rem', cursor: 'pointer', fontSize: 'var(--font-size-label)', fontFamily: 'var(--font-family-base)', letterSpacing: '0.05em', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <div className="flex gap-2">
+              <TextField label={labelText} type="text" value={tokenId} maxLength={MAX_TOKEN_ID_LEN} onChange={(e) => setTokenId(e.target.value.slice(0, MAX_TOKEN_ID_LEN))} className="grow" />
+              <Button small onClick={handleRandomId} title="Generate random 32-char ID" className="no-shrink">
                 Random
-              </button>
-              <button type="button" onClick={handleAdjNounId} title="Generate adjective+noun ID" style={{ border: '1px solid var(--color-primary-darkest)', background: 'transparent', color: 'var(--color-primary)', padding: '0 0.6rem', cursor: 'pointer', fontSize: 'var(--font-size-label)', fontFamily: 'var(--font-family-base)', letterSpacing: '0.05em', whiteSpace: 'nowrap', flexShrink: 0 }}>
+              </Button>
+              <Button small onClick={handleAdjNounId} title="Generate adjective+noun ID" className="no-shrink">
                 Adj+Noun
-              </button>
+              </Button>
             </div>
-            {tokenIdError && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>{tokenIdError}</div>}
+            {tokenIdError && <div className="notice notice--err">{tokenIdError}</div>}
             {tokenIdTaken && !checkingTokenId && (
-              <div style={{ fontSize: 'var(--font-size-base)', color: isEditioned ? 'var(--color-primary)' : '#ff4444', marginTop: '0.25rem' }}>
+              <div className="mt-1" style={{ color: isEditioned ? 'var(--accent)' : 'var(--err)' }}>
                 {isEditioned
                   ? 'This token ID already exists. Minting will add to the existing supply.'
                   : 'This token ID already exists. Unique tokens cannot be minted again.'}
               </div>
             )}
             {checkingTokenId && tokenId.trim() && (
-              <div style={{ fontSize: 'var(--font-size-base)', color: 'var(--color-primary-darker)', marginTop: '0.25rem' }}>
+              <div className="dim mt-1">
                 Checking availability...
               </div>
             )}
@@ -260,18 +240,18 @@ export default function NftMintPopup({ onClose, onSuccess, aioha, user, contract
       {mintingExisting ? (
         <FormField label="Amount" mandatory hintText="Number of additional tokens to mint.">
           {({ labelText }) => (
-            <FloatingLabelInput label={labelText} type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: '100%' }} />
+            <TextField label={labelText} type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
           )}
         </FormField>
       ) : (
         <>
           <FormField label="Editions" hintText="Unique = 1-of-1 NFT. Editioned = multiple copies with a max supply.">
             {() => (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Editions:</span>
-                <span style={{ color: !isEditioned ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Unique</span>
-                <NeonSwitch checked={isEditioned} onChange={setIsEditioned} />
-                <span style={{ color: isEditioned ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Editioned</span>
+              <div className="flex items-center gap-2">
+                <span className="dim no-select">Editions:</span>
+                <span className="no-select" style={{ color: !isEditioned ? 'var(--accent)' : 'var(--dim)' }}>Unique</span>
+                <Switch checked={isEditioned} onChange={setIsEditioned} />
+                <span className="no-select" style={{ color: isEditioned ? 'var(--accent)' : 'var(--dim)' }}>Editioned</span>
               </div>
             )}
           </FormField>
@@ -280,17 +260,17 @@ export default function NftMintPopup({ onClose, onSuccess, aioha, user, contract
             <>
               <FormField label="Amount" mandatory hintText="Number of tokens to mint in this batch.">
                 {({ labelText }) => (
-                  <FloatingLabelInput label={labelText} type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} style={{ width: '100%' }} />
+                  <TextField label={labelText} type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} />
                 )}
               </FormField>
 
               <FormField label="Max Supply" hintText="Maximum total supply for this token ID. Set on first mint.">
                 {({ labelText }) => (
-                  <FloatingLabelInput label={labelText} type="number" min="1" value={maxSupply} onChange={(e) => setMaxSupply(e.target.value)} style={{ width: '100%' }} />
+                  <TextField label={labelText} type="number" min="1" value={maxSupply} onChange={(e) => setMaxSupply(e.target.value)} />
                 )}
               </FormField>
               {amountExceedsSupply && (
-                <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>
+                <div className="notice notice--err">
                   Amount ({parsedAmount}) exceeds max supply ({parsedMaxSupply}).
                 </div>
               )}
@@ -299,11 +279,11 @@ export default function NftMintPopup({ onClose, onSuccess, aioha, user, contract
 
           <FormField label="Non-transferable" hintText="Non-transferable tokens cannot be transferred by the recipient after receiving them. Set on first mint.">
             {() => (
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span style={{ color: 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Token:</span>
-                <span style={{ color: !soulbound ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Transferable</span>
-                <NeonSwitch checked={soulbound} onChange={setSoulbound} />
-                <span style={{ color: soulbound ? 'var(--color-primary)' : 'var(--color-primary-darker)', fontFamily: 'var(--font-family-base)', fontSize: 'var(--font-size-base)', userSelect: 'none' }}>Non-transferable</span>
+              <div className="flex items-center gap-2">
+                <span className="dim no-select">Token:</span>
+                <span className="no-select" style={{ color: !soulbound ? 'var(--accent)' : 'var(--dim)' }}>Transferable</span>
+                <Switch checked={soulbound} onChange={setSoulbound} />
+                <span className="no-select" style={{ color: soulbound ? 'var(--accent)' : 'var(--dim)' }}>Non-transferable</span>
               </div>
             )}
           </FormField>
@@ -318,44 +298,25 @@ export default function NftMintPopup({ onClose, onSuccess, aioha, user, contract
           <FormField label="Properties Template" hintText={`Token ID to inherit properties from (max ${MAX_TOKEN_ID_LEN} chars).`}>
             {({ labelText }) => (
               <>
-                <FloatingLabelInput
+                <TextField
                   label={labelText}
                   type="text"
                   value={propertiesTemplate}
                   maxLength={MAX_TOKEN_ID_LEN} onChange={(e) => setPropertiesTemplate(e.target.value.slice(0, MAX_TOKEN_ID_LEN))}
                   placeholder="e.g. base-template"
-                  style={{ width: '100%' }}
                 />
-                {templateError && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', marginTop: '0.25rem' }}>{templateError}</div>}
+                {templateError && <div className="notice notice--err">{templateError}</div>}
               </>
             )}
           </FormField>
         </>
       )}
 
-      {error && <div style={{ fontSize: 'var(--font-size-base)', color: '#ff4444', padding: '0.25rem 0' }}>{error}</div>}
+      {error && <div className="notice notice--err">{error}</div>}
 
-      <button
-        type="button"
-        onClick={handleMint}
-        disabled={!canSubmit}
-        style={{
-          border: '1px solid var(--color-primary-darkest)',
-          background: canSubmit ? 'var(--color-primary-darkest)' : 'transparent',
-          color: canSubmit ? 'var(--color-primary)' : 'var(--color-primary-darker)',
-          padding: '0.75rem 1rem',
-          cursor: canSubmit ? 'pointer' : 'not-allowed',
-          fontSize: 'var(--font-size-base)',
-          letterSpacing: '0.2em',
-          textTransform: 'uppercase',
-          fontFamily: 'var(--font-family-base)',
-          transition: 'all 0.2s ease',
-          opacity: canSubmit ? 1 : 0.4,
-          marginTop: '0.5rem',
-        }}
-      >
-        {isProcessing ? 'Minting...' : 'Mint NFT'}
-      </button>
+      <Button variant="primary" block onClick={handleMint} disabled={!canSubmit}>
+        {busy ? 'Minting...' : 'Mint NFT'}
+      </Button>
     </div>
   )
 }

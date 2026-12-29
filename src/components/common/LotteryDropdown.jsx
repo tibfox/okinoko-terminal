@@ -1,6 +1,7 @@
 import { useMemo } from 'preact/hooks'
 import { gql, useQuery } from '@urql/preact'
-import NeonListDropdown from './NeonListDropdown.jsx'
+import Dropdown from '../ui/Dropdown.jsx'
+import Notice from '../ui/Notice.jsx'
 
 const buildLotteryQuery = (viewName, orderBy) => {
   const orderClause = orderBy ? `(order_by: { ${orderBy}: asc })` : ''
@@ -76,54 +77,23 @@ export default function LotteryDropdown({
   }, [data, param, viewName])
 
   if (fetching && !data) {
-    return (
-      <div style={{
-        padding: '12px 14px',
-        background: 'rgba(6, 6, 6, 0.9)',
-        border: '1px solid var(--color-primary-darkest)',
-        color: 'var(--color-primary-lighter)',
-        opacity: 0.7
-      }}>
-        Loading active lotteries…
-      </div>
-    )
+    return <Notice tone="dim">Loading active lotteries…</Notice>
   }
 
   if (error) {
-    return (
-      <div style={{
-        padding: '12px 14px',
-        background: 'rgba(6, 6, 6, 0.9)',
-        border: '1px solid var(--color-primary-darkest)',
-        color: 'var(--color-primary-lighter)',
-        opacity: 0.7
-      }}>
-        Error loading lotteries
-      </div>
-    )
+    return <Notice tone="dim">Error loading lotteries</Notice>
   }
 
   if (!options.length) {
-    return (
-      <div style={{
-        padding: '12px 14px',
-        background: 'rgba(6, 6, 6, 0.9)',
-        border: '1px solid var(--color-primary-darkest)',
-        color: 'var(--color-primary-lighter)',
-        opacity: 0.7
-      }}>
-        No active lotteries available
-      </div>
-    )
+    return <Notice tone="dim">No active lotteries available</Notice>
   }
 
   return (
-    <NeonListDropdown
+    <Dropdown
       options={options}
       value={value}
       onChange={onChange}
       placeholder={placeholder}
-      showCheck={false}
     />
   )
 }
